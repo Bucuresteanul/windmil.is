@@ -177,9 +177,12 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 #film:after,#shots,#shots i{position:absolute;inset:0;z-index:-1;pointer-events:none}
 #film:after{content:'';background:linear-gradient(90deg,#011821eb,transparent 68%),linear-gradient(0deg,#021620f2,transparent 39%,transparent 77%,#03162369)}
 #shots{z-index:-2}
-#shots i{display:block;background:var(--frame) center/cover;opacity:0;transition:opacity .95s,clip-path 1.15s var(--ease);clip-path:inset(0 0 0 0)}
-#shots i.active{opacity:1;clip-path:inset(0);z-index:0;animation:openShot 1.25s var(--ease)}
-@keyframes openShot{from{clip-path:inset(0 0 0 60%)}to{clip-path:inset(0)}}
+#shots i{display:block;background:var(--frame) center/cover;opacity:0;transition:opacity .6s ease-in-out}
+#shots i.leaving{opacity:1;z-index:-1}
+#shots i.active{opacity:1;z-index:0;animation:openShot .86s cubic-bezier(.22,.62,.22,1)}
+@keyframes openShot{from{clip-path:inset(0 0 0 100%);opacity:.2}to{clip-path:inset(0);opacity:1}}
+#shots.back i.active{animation-name:reverseShot}
+@keyframes reverseShot{from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0);opacity:1}}
 #shots i:first-child{background-position:center 55%}
 #shots i:nth-child(2){background-position:68% 42%}
 #shots i:nth-child(4){background-position:77% center}
@@ -188,7 +191,9 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 #scene{max-width:38vw}
 #scene:after{display:none}
 #scene h2{font-size:clamp(54px,6.6vw,126px);margin:18px 0 22px}
-#scene.change{animation:titles .8s var(--ease)}
+#scene.change{animation:titles .72s var(--ease)}
+#scene.change #description{animation:appear .72s .1s both}
+#scene.change #inspect{animation:appear .72s .18s both}
 #description{font-size:clamp(17px,1.3vw,23px);line-height:1.5;min-height:0;color:white;max-width:38ch;text-shadow:0 2px 15px #001821}
 #scene .pill{margin-top:12px}
 #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2vw}
@@ -249,7 +254,7 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 #watch .round{font-size:15px;padding-left:2px}
 #watch:hover .round{color:var(--ink);background:var(--lime)}
 #watch time{font:12px monospace;opacity:.82}
-#shots video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .65s;object-position:65% center}
+#shots video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .48s ease;object-position:65% center}
 #shots video.ready{opacity:1}
 #shots i:last-child video{object-position:80% center}
 #filmToggle{border:1px solid #ffffff85;border-radius:32px;padding:8px 18px;background:#03192399}
@@ -262,6 +267,8 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 body:has(#reel[open]){overflow:hidden}
 #screen{aspect-ratio:16/9;position:relative;background:black}
 #screen video{display:block;width:100%;height:100%;position:absolute;inset:0}
+#reel[open]{animation:reelOpen .55s var(--ease)}
+@keyframes reelOpen{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
 .reelBar{justify-content:space-between;padding:14px 22px}
 #cuts{flex-wrap:wrap;font-size:15px}
 #cuts [aria-pressed=true]{color:var(--lime)}
@@ -365,6 +372,9 @@ $('.hero').classList.toggle('alt',index!==0);
 $('#count').textContent='0'+(index+1)+' / 03';
 all('.track i').forEach((el,i)=>el.classList.toggle('on',index===i));animate($('.intro'))}
 function phase(n){
+ const last=stage;
+ $('#shots').classList.toggle('back',n<last);
+ all('#shots i').forEach((el,i)=>el.classList.toggle('leaving',i===last&&n!==last));
  stage=n;all('.tab').forEach((el,i)=>el.setAttribute('aria-pressed',i===n));
  all('#shots i').forEach((el,i)=>el.classList.toggle('active',n===i));
  $('#shotIndex').textContent='0'+(n+1)+'   /   04';
@@ -437,25 +447,26 @@ addEventListener('scroll',update,{passive:true});addEventListener('resize',updat
 const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('wait');io.unobserve(e.target)}}),{rootMargin:'0px 0px -5%'});
 all('.rise,#stages h2,.end>* ,footer').forEach(el=>{el.classList.add('rise','wait');io.observe(el)});
 // The poster remains available when playback is disabled or unsupported.
-const reel=$('#reel'), filmButton=$('#filmToggle'), scenes=[null,'base','lift','rotor'];
+const reel=$('#reel'), filmButton=$('#filmToggle'), scenes=['reel','base','lift','rotor'];
 let inFrame=false, cut=1,hold=false,previous=-1;
 function clip(i,controls){
  const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;
  v.controls=controls;v.preload='none';
- v.setAttribute('aria-label',['','01 · Foundation / Cimentación','02 · Lift / Izaje','03 · Rotor'][i]);
+ v.setAttribute('aria-label',['Windmil · 00:15','01 · Foundation / Cimentación','02 · Lift / Izaje','03 · Rotor'][i]);
  const mobile=matchMedia('(max-width:850px)').matches;
  for(const fmt of mobile?['webm','mp4']:['mp4','webm']){
-  const src=document.createElement('source');src.type='video/'+fmt;src.src='film/'+scenes[i]+'.'+fmt;v.append(src)
+  const src=document.createElement('source');src.type='video/'+fmt;src.src='film/'+scenes[i]+'.'+fmt+'?v=2';v.append(src)
  }
  return v
 }
-const inline=[],movies=[];
+const inline=[];
 function buttonLabel(v){
  if(stage&&v===inline[stage])filmButton.textContent=v.ended?(es?'↺ Repetir':'↺ Replay'):v.paused?(es?'▶ Reproducir':'▶ Play'):(es?'Ⅱ Pausar':'Ⅱ Pause')
 }
 function syncClip(explicit=false){
  if(previous!==stage){
-  if(inline[previous]){inline[previous].pause();inline[previous].currentTime=0}
+  if(inline[previous])inline[previous].pause();
+  if(inline[stage]&&inline[stage].readyState>0)inline[stage].currentTime=0;
   previous=stage;hold=false
  }
  filmButton.hidden=!stage;
@@ -482,30 +493,31 @@ new IntersectionObserver(entries=>{inFrame=entries[0].isIntersecting;syncClip()}
 document.addEventListener('visibilitychange',()=>syncClip());
 $('#pause').addEventListener('click',()=>{if(paused)inline[stage]?.pause();else syncClip()});
 reduced.addEventListener('change',()=>{if(reduced.matches)inline[stage]?.pause();else syncClip()});
+// One continuous edit. Each dissolve spans 18 frames; the midpoint selects the chapter.
+const boundaries=[0,123/24,237/24],starts=[0,132/24,246/24];
+let movie;
+function reelProgress(){
+ const t=movie.currentTime;
+ cut=t<boundaries[1]?1:t<boundaries[2]?2:3;
+ all('#cuts button').forEach((el,i)=>el.setAttribute('aria-pressed',i===cut-1));
+ $('#reelStatus').textContent='00:'+String(Math.floor(t)).padStart(2,'0')+' / 00:15'
+}
 function showCut(n){
- cut=n;
- for(let i=1;i<=3;i++){
-  const v=movies[i];v.hidden=i!==n;
-  if(i!==n)v.pause();
-  all('#cuts button')[i-1].setAttribute('aria-pressed',i===n)
- }
- const v=movies[n];v.currentTime=0;
- v.play().catch(()=>{if(v===movies[cut])$('#reelStatus').textContent=es?'Pulsa reproducir':'Press play'});
- if(n<3&&movies[n+1].readyState===0)movies[n+1].preload='auto'
+ movie.currentTime=starts[n-1];reelProgress();
+ movie.play().catch(()=>{if(reel.open)$('#reelStatus').textContent=es?'Pulsa reproducir':'Press play'})
 }
 $('#watch').onclick=()=>{
  reel.showModal();syncClip();
- if(!movies[1])for(let i=1;i<=3;i++){
-  const v=movies[i]=clip(i,true);$('#screen').append(v);
-  v.onended=()=>{if(reel.open&&cut===i&&i<3)showCut(i+1)};
-  v.ontimeupdate=()=>{if(cut===i)$('#reelStatus').textContent='00:'+String((i-1)*5+Math.floor(v.currentTime)).padStart(2,'0')+' / 00:15'};
-  v.onerror=()=>{if(cut===i)$('#reelStatus').textContent=es?'Vídeo no disponible':'Video unavailable'}
+ if(!movie){
+  movie=clip(0,true);$('#screen').append(movie);
+  movie.ontimeupdate=movie.onseeked=reelProgress;
+  movie.onerror=()=>$('#reelStatus').textContent=es?'Vídeo no disponible':'Video unavailable'
  }
  showCut(1)
 };
 all('#cuts button').forEach((el,i)=>el.onclick=()=>showCut(i+1));
 $('#closeFilm').onclick=()=>reel.close();
-reel.onclose=()=>{movies.forEach(v=>v.pause());syncClip()};
+reel.onclose=()=>{movie.pause();syncClip()};
 $('#reelInspect').onclick=()=>{reel.close();$('#inspect').dataset.mode=cut;$('#inspect').click();$('#inspect').dataset.mode=stage};
 frame();
 es=Number(navigator.language.startsWith('es'));render();
