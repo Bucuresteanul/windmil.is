@@ -21,13 +21,43 @@ async function sync(env) {
   return revision;
 }
 
+// Fixed release, allowlisted below. Even the largest clip is under 5 MB.
+const release='d36fbbb2d09f882e89c71305b1707e0feee207a8';
+async function film(request,env,ctx,path){
+  const key=release+path;
+  let bytes=await env.SITE.get(key,'arrayBuffer');
+  if(!bytes){
+    const source=await fetch('https://raw.githubusercontent.com/Bucuresteanul/windmil.is/'+release+'/public'+path);
+    if(!source.ok) return new Response(null,{status:502});
+    bytes=await source.arrayBuffer();
+    if(bytes.byteLength<10000||bytes.byteLength>6000000)return new Response(null,{status:502});
+    ctx.waitUntil(env.SITE.put(key,bytes));
+  }
+  const size=bytes.byteLength;
+  const headers={'Content-Type':path.endsWith('.mp4')?'video/mp4':'video/webm',
+    'Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400',
+    'X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'};
+  const range=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||'');
+  if(range){
+    const start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+    const end=range[1]&&range[2]?Math.min(size-1,Number(range[2])):size-1;
+    if(start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}});
+    headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
+    bytes=bytes.slice(start,end+1);
+  }
+  headers['Content-Length']=String(bytes.byteLength);
+  return new Response(request.method==='HEAD'?null:bytes,{headers,status:range?206:200});
+}
+
 export default {
   async scheduled(event, env) { await sync(env); },
   async fetch(request, env, ctx) {
     if (new URL(request.url).hostname !== 'windmil-is.cloudflare-zftbe.workers.dev')
       return new Response(null,{status:404});
     if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
-    if (!['/','/index.html'].includes(new URL(request.url).pathname))
+    const path=new URL(request.url).pathname;
+    if(/^\/film\/(base|lift|rotor)\.(mp4|webm)$/.test(path))return film(request,env,ctx,path);
+    if (!['/','/index.html'].includes(path))
       return new Response('Not found',{status:404});
     let live = await env.SITE.get('preview-v2','json').catch(() => null);
     if (!live) live = await sync(env).catch(() => null);

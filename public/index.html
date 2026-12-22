@@ -243,8 +243,48 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 }
 @media(max-height:635px),(prefers-reduced-motion:reduce){#stages{height:auto}#film{height:auto;min-height:650px;position:relative;top:0}}
 .paused #stages{height:auto}.paused #film{position:relative;top:0}
+.heroActions,#watch,#filmToggle,.reelBar,#cuts{display:flex;align-items:center;gap:14px}
+.heroActions{gap:25px;flex-wrap:wrap}
+#watch,#filmToggle{gap:10px;font-size:15px;color:white}
+#watch .round{font-size:15px;padding-left:2px}
+#watch:hover .round{color:var(--ink);background:var(--lime)}
+#watch time{font:12px monospace;opacity:.82}
+#shots video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .65s;object-position:65% center}
+#shots video.ready{opacity:1}
+#shots i:last-child video{object-position:80% center}
+#filmToggle{border:1px solid #ffffff85;border-radius:32px;padding:8px 18px;background:#03192399}
+#filmToggle[hidden],#screen video[hidden]{display:none}
+#filmToggle:hover{border-color:var(--lime)}
+#film .filmTop{justify-content:flex-start}
+.filmTop a{margin-left:auto}
+#reel{width:min(1160px,96vw,145dvh);max-width:96vw;max-height:96dvh;padding:0;border:1px solid #ffffff33;background:#031921;color:white;border-radius:12px}
+#reel::backdrop{background:#000d14ef;backdrop-filter:blur(8px)}
+body:has(#reel[open]){overflow:hidden}
+#screen{aspect-ratio:16/9;position:relative;background:black}
+#screen video{display:block;width:100%;height:100%;position:absolute;inset:0}
+.reelBar{justify-content:space-between;padding:14px 22px}
+#cuts{flex-wrap:wrap;font-size:15px}
+#cuts [aria-pressed=true]{color:var(--lime)}
+#reel .round{height:36px;width:36px}
+#reelStatus{font-size:13px;color:#c1d5dd}
+@media(max-width:850px){
+.heroActions{gap:16px}.heroActions .pill{padding:10px 15px;gap:12px}
+#watch{font-size:14px;gap:8px}#watch time{display:none}
+#watch .round{width:37px;height:37px}
+#filmToggle{padding:7px 12px;font-size:12px}
+#film:has(#filmToggle:not([hidden])) .filmTop .tag{display:none}
+.reelBar{flex-wrap:wrap;padding:14px}#cuts{font-size:13px;gap:12px}
+#shots i:nth-child(3) video{object-position:62% center}
+}
+@media(max-height:520px){#reel{width:97vw}#screen{height:56dvh;width:100%}.reelBar{padding:6px 12px}}
 </style></head>
-<body><header><a class="logo" href="#home"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path transform="rotate(0)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/><path transform="rotate(120)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/><path transform="rotate(240)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/></svg>windmil</a>
+<body><dialog id="reel" aria-label="Windmil · 00:15">
+<div class="reelBar"><small data-es="Windmil · Simulación 3D">Windmil · 3D simulation</small><span id="reelStatus"></span><button class="round" id="closeFilm" aria-label="Close / Cerrar">×</button></div>
+<div id="screen"></div>
+<div class="reelBar"><div id="cuts"><button data-es="01 Cimentación">01 Foundations</button><button data-es="02 Izaje">02 Lift</button><button data-es="03 Rotor">03 Rotor</button></div>
+<button class="pill" id="reelInspect" data-es="Explorar en 3D ↗">Explore in 3D ↗</button></div>
+</dialog>
+<header><a class="logo" href="#home"><svg viewBox="-20 -20 40 40" aria-hidden="true"><path transform="rotate(0)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/><path transform="rotate(120)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/><path transform="rotate(240)" d="M0 0Q-10 -8 -2 -20L4 -9Z"/></svg>windmil</a>
 <div class="quick"><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a></div>
 <div class="flex"><button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span data-es="Menú">Menu</span></button><button class="lang" aria-label="English / Español">ES</button><a class="pill" href="#contact"><span data-es="Contacto">Get in touch</span><b>↗</b></a></div><nav id="links"><div><small data-es="Explorar">Explore</small><a href="#home" data-es="Inicio">Home</a><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a><a href="#about" data-es="Enfoque">Overview</a><a href="#contact" data-es="Contacto">Contact</a></div><div><small data-es="Fases de obra">Construction phases</small><a href="#stages" data-stage="0" data-es="Accesos">Site access</a><a href="#stages" data-stage="1" data-es="Cimentación">Foundations</a><a href="#stages" data-stage="2" data-es="Montaje">Turbine assembly</a><a href="#stages" data-stage="3" data-es="Vista final">Final view</a><a href="#story" data-mode="1" data-es="Animar cimentación">Foundation sequence</a><a href="#story" data-mode="2" data-es="Animar montaje">Assembly sequence</a></div><div id="peek" aria-hidden="true"></div></nav></header><main><div class="hero" id="home">
 <div class="land" aria-hidden="true"><div class="world"><canvas id="mainRotor"></canvas><svg class="farm" viewBox="0 0 1672 941" aria-hidden="true">
@@ -257,13 +297,13 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 <g id="fan"><use href="#blade" transform="rotate(0)"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/><circle r="19" fill="url(#cap)"/><circle cx="10" cy="-1" r="2" fill="#475356"/></g>
 </defs>
 <g transform="translate(863 637.38) scale(0.111)" opacity="0.64"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(10deg)"><g class="spin" style="animation-delay:-0s;animation-duration:10s"><use href="#fan"/></g></g></g></g><g transform="translate(926 606.12) scale(0.164)" opacity="0.73"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(47deg)"><g class="spin" style="animation-delay:-1.35s;animation-duration:10.65s"><use href="#fan"/></g></g></g></g><g transform="translate(984 576.98) scale(0.231)" opacity="0.8200000000000001"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(84deg)"><g class="spin" style="animation-delay:-2.7s;animation-duration:11.3s"><use href="#fan"/></g></g></g></g><g transform="translate(1069 551.28) scale(0.316)" opacity="0.91"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(121deg)"><g class="spin" style="animation-delay:-4.050000000000001s;animation-duration:11.95s"><use href="#fan"/></g></g></g></g><g transform="translate(1280 390) scale(1)" opacity="1"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(158deg)"><g class="spin" style="animation-delay:-5.4s;animation-duration:12.6s"><use href="#fan"/></g></g></g></g></svg></div></div>
-<div class="intro" aria-live="polite"><div class="tag" data-es="Infraestructura eólica">Wind infrastructure</div><h1></h1><p></p><a class="pill" href="#story" data-mode="0"><span data-es="Explorar en 3D">Explore in 3D</span><b>↓</b></a></div>
+<div class="intro" aria-live="polite"><div class="tag" data-es="Infraestructura eólica">Wind infrastructure</div><h1></h1><p></p><div class="heroActions"><a class="pill" href="#story" data-mode="0"><span data-es="Explorar en 3D">Explore in 3D</span><b>↓</b></a><button id="watch"><span class="round">▶</span><span data-es="Ver película">Watch film</span><time>00:15</time></button></div></div>
 <div class="foot"><div class="switch"><button class="round" id="prev" aria-label="Previous / Anterior">←</button><button class="round" id="next" aria-label="Next / Siguiente">→</button><button class="round" id="pause" aria-label="Pause motion / Pausar movimiento" aria-pressed="false">Ⅱ</button><div class="track"><i></i><i></i><i></i></div><small id="count"></small></div><small data-es="Vista previa · Imagen conceptual">Preview · Concept imagery</small></div></div>
 <section class="grid rise" id="about"><div><div class="tag" data-es="Enfoque">Overview</div><h2 data-es="Antes de que giren las palas">Before the blades turn</h2><p data-es="Windmil explora la obra civil que hace posible la energía eólica. Seguimos el recorrido de los componentes desde la carretera hasta su posición final en la torre.">Windmil explores the civil engineering behind wind energy. Follow the journey of turbine components from the access road to their final position on the tower.</p></div><div class="photo"></div></section>
 <section class="dark" id="stages">
 <div id="film">
 <div id="shots" aria-hidden="true"><i style="--frame:var(--road)"></i><i style="--frame:var(--base)"></i><i style="--frame:var(--lift)"></i><i style="--frame:var(--coast)"></i></div>
-<div class="filmTop"><div class="tag" data-es="Secuencia de obra">Construction sequence</div><a href="#story" data-mode="0" data-es="Ir al modelo 3D ↓">Skip to 3D ↓</a></div>
+<div class="filmTop"><div class="tag" data-es="Secuencia de obra">Construction sequence</div><button id="filmToggle" hidden></button><a href="#story" data-mode="0" data-es="Ir al modelo 3D ↓">Skip to 3D ↓</a></div>
 <div id="scene"><small id="shotIndex"></small><h2 id="shotName"></h2><p id="description" aria-live="polite"></p>
 <a class="pill" data-mode="0" id="inspect" href="#story"><span data-es="Ver en 3D">Inspect in 3D</span> <b>↗</b></a></div>
 <div id="tabs"></div>
@@ -331,7 +371,7 @@ function phase(n){
  $('#shotName').textContent=phases[n][es];
  $('#description').textContent=phases[n][es+2];
  $('#inspect').dataset.mode=n;
- animate($('#scene'));update()
+ animate($('#scene'));syncClip();update()
 }
 function filmJump(n){
  const film=$('#film'),s=$('#stages'),h=s.offsetHeight-film.offsetHeight;
@@ -396,6 +436,77 @@ function update(){if(!queued){queued=true;requestAnimationFrame(frame)}}
 addEventListener('scroll',update,{passive:true});addEventListener('resize',update);reduced.onchange=update;
 const io=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('wait');io.unobserve(e.target)}}),{rootMargin:'0px 0px -5%'});
 all('.rise,#stages h2,.end>* ,footer').forEach(el=>{el.classList.add('rise','wait');io.observe(el)});
+// The poster remains available when playback is disabled or unsupported.
+const reel=$('#reel'), filmButton=$('#filmToggle'), scenes=[null,'base','lift','rotor'];
+let inFrame=false, cut=1,hold=false,previous=-1;
+function clip(i,controls){
+ const v=document.createElement('video');v.muted=true;v.defaultMuted=true;v.playsInline=true;
+ v.controls=controls;v.preload='none';
+ v.setAttribute('aria-label',['','01 · Foundation / Cimentación','02 · Lift / Izaje','03 · Rotor'][i]);
+ const mobile=matchMedia('(max-width:850px)').matches;
+ for(const fmt of mobile?['webm','mp4']:['mp4','webm']){
+  const src=document.createElement('source');src.type='video/'+fmt;src.src='film/'+scenes[i]+'.'+fmt;v.append(src)
+ }
+ return v
+}
+const inline=[],movies=[];
+function buttonLabel(v){
+ if(stage&&v===inline[stage])filmButton.textContent=v.ended?(es?'↺ Repetir':'↺ Replay'):v.paused?(es?'▶ Reproducir':'▶ Play'):(es?'Ⅱ Pausar':'Ⅱ Pause')
+}
+function syncClip(explicit=false){
+ if(previous!==stage){
+  if(inline[previous]){inline[previous].pause();inline[previous].currentTime=0}
+  previous=stage;hold=false
+ }
+ filmButton.hidden=!stage;
+ if(!stage)return;
+ let v=inline[stage];
+ if(!v){
+  v=inline[stage]=clip(stage,false);v.loop=stage===3;
+  all('#shots i')[stage].append(v);
+  v.onplaying=()=>{v.classList.add('ready');buttonLabel(v)};
+  v.onended=v.onpause=()=>buttonLabel(v);
+  v.onerror=()=>{v.classList.remove('ready');buttonLabel(v)}
+ }
+ if(!inFrame||document.hidden||reel.open)v.pause();
+ else if(explicit||(!hold&&!paused&&!reduced.matches&&!v.ended&&!navigator.connection?.saveData)){
+  if(v.paused)v.play().catch(()=>buttonLabel(v))
+ }
+ buttonLabel(v)
+}
+filmButton.onclick=()=>{
+ const v=inline[stage];if(!v)return;
+ if(v.paused){hold=false;syncClip(true)}else{hold=true;v.pause()}
+};
+new IntersectionObserver(entries=>{inFrame=entries[0].isIntersecting;syncClip()},{threshold:.25}).observe($('#film'));
+document.addEventListener('visibilitychange',()=>syncClip());
+$('#pause').addEventListener('click',()=>{if(paused)inline[stage]?.pause();else syncClip()});
+reduced.addEventListener('change',()=>{if(reduced.matches)inline[stage]?.pause();else syncClip()});
+function showCut(n){
+ cut=n;
+ for(let i=1;i<=3;i++){
+  const v=movies[i];v.hidden=i!==n;
+  if(i!==n)v.pause();
+  all('#cuts button')[i-1].setAttribute('aria-pressed',i===n)
+ }
+ const v=movies[n];v.currentTime=0;
+ v.play().catch(()=>{if(v===movies[cut])$('#reelStatus').textContent=es?'Pulsa reproducir':'Press play'});
+ if(n<3&&movies[n+1].readyState===0)movies[n+1].preload='auto'
+}
+$('#watch').onclick=()=>{
+ reel.showModal();syncClip();
+ if(!movies[1])for(let i=1;i<=3;i++){
+  const v=movies[i]=clip(i,true);$('#screen').append(v);
+  v.onended=()=>{if(reel.open&&cut===i&&i<3)showCut(i+1)};
+  v.ontimeupdate=()=>{if(cut===i)$('#reelStatus').textContent='00:'+String((i-1)*5+Math.floor(v.currentTime)).padStart(2,'0')+' / 00:15'};
+  v.onerror=()=>{if(cut===i)$('#reelStatus').textContent=es?'Vídeo no disponible':'Video unavailable'}
+ }
+ showCut(1)
+};
+all('#cuts button').forEach((el,i)=>el.onclick=()=>showCut(i+1));
+$('#closeFilm').onclick=()=>reel.close();
+reel.onclose=()=>{movies.forEach(v=>v.pause());syncClip()};
+$('#reelInspect').onclick=()=>{reel.close();$('#inspect').dataset.mode=cut;$('#inspect').click();$('#inspect').dataset.mode=stage};
 frame();
 es=Number(navigator.language.startsWith('es'));render();
 
