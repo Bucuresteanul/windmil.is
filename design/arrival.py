@@ -1,7 +1,12 @@
 # Executed inside cycles.py. World units in metres; truck travels along X.
 from mathutils import noise
 sc.render.motion_blur_shutter=.46
-sc.view_settings.exposure=-.08
+sc.view_settings.exposure=-.24
+noise.seed_set(53)
+# CC0 Poly Haven. See design/ASSETS.md for the source and scales.
+env=nodes.new('ShaderNodeTexEnvironment')
+env.image=b.data.images.load(str(out/'kloppenheim_06_puresky_2k.hdr'))
+link(env.outputs[0],bg.inputs[0]);bg.inputs[1].default_value=.68
 glass=mat('Smoked laminated glass',(.016,.039,.05),.56,.116)
 rubber=mat('Tread',(.022,.019,.018),0,.76,42)
 mud=mat('Damp basalt',(.105,.081,.061),0,.81,4)
@@ -23,10 +28,28 @@ for j in range(341):
   if i and j:faces.append((k-402,k-401,k,k-1))
 geo=b.data.meshes.new('Rutted access track');geo.from_pydata(verts,[],faces)
 geo.materials.append(mud);geo.materials.append(dust);add('Access road',geo)
+def mapped_ground(m,name,scale):
+ n=m.node_tree.nodes;L=m.node_tree.links.new;s=n.get('Principled BSDF')
+ def tex(kind):
+  t=n.new('ShaderNodeTexImage')
+  t.image=b.data.images.load(str(out/(name+'_'+kind+'_2k.jpg')))
+  if kind!='diff':t.image.colorspace_settings.name='Non-Color'
+  return t.outputs[0]
+ normal=n.new('ShaderNodeNormalMap')
+ normal.inputs[0].default_value=.83
+ L(tex('nor_gl'),normal.inputs[1]);L(normal.outputs[0],s.inputs['Normal'])
+ L(tex('diff'),s.inputs['Base Color']);L(tex('rough'),s.inputs['Roughness'])
+ m['scale']=scale
+mapped_ground(dust,'gravelly_sand',2.48)
+mapped_ground(mud,'rocky_terrain_02',90)
+uv=geo.uv_layers.new()
 for f in geo.polygons:
  f.use_smooth=True
  y=abs(f.center.y)
  f.material_index=int(y<4.4+random.random()*.6 and abs(y-1.23)>.28+random.random()*.19)
+ for idx in f.loop_indices:
+  pos=geo.vertices[geo.loops[idx].vertex_index].co
+  uv.data[idx].uv=(pos.x/geo.materials[f.material_index]['scale'],pos.y/geo.materials[f.material_index]['scale'])
 truck=add('Low loader',None)
 key(truck,'location',(-8,0,0),(7,0,0))
 box((0,0,1.26),(38,2.7,.45),steel,truck,.07)
@@ -96,7 +119,7 @@ box((0,0,4.33),(12,5.9,2.23),yellow,c,.14)
 for j in range(6):box((-5,0,3.6+j*.63),(3.8,7.3,.57),steel,c,.085)
 box((5,-3.3,5),(3,2,3.7),yellow,c,.2)
 box((5.19,-3.3,5.58),(2.78,2.03,1.94),glass,c,.16)
-if shot=='crawler':
+if shot in ('crawler','arrival'):
  # Track shoes wrap both idlers. Reuse linked hub fasteners and grilles.
  for x in range(-5,6,2):
   for r,d,m in [(.69,.04,black),(.52,.08,steel),(.32,.13,yellow),(.18,.18,steel)]:
@@ -159,7 +182,25 @@ if shot=='crawler':
 else:
  camera((32,-37,4.2),(21,-46,10.6),(-2,0,5.7),30,5.6)
  key(b.data.objects['Focus'],'location',(-2,0,5.7),(6,0,5.7))
-backdrop((-135,236,30),820,.51)
+# Pin joints, safety rails, hydraulic cylinder bodies and suspended sheaves.
+for s in [-1,1]:
+ for j in range(0,16,3):
+  for t in [-1,1]:
+   cyl((s*1.45,t*1.45,j*3),.217,.27,steel,boom,24)
+   rod((s*1.45,t*1.15,j*3),(s*1.45,t*1.81,j*3),.085,zinc,boom)
+ rod((2,s*2.35,5),(5.5,s*2.35,10.3),.18,steel,c)
+ rod((5.5,s*2.35,10.3),(7,s*1.35,12.7),.12,zinc,c)
+ for x in [15.9,17.1,18.3]:
+  box((x,s*1.415,3.04),(.05,.035,1.21),black,truck)
+ for z in [1.71,2.1,2.47]:
+  box((17.36,s*1.425,z),(2.93,.032,.04),steel,truck)
+ box((17.32,s*1.42,3.98),(3.02,.08,.085),zinc,truck)
+ for x in [-14,9]:
+  rod((x-.3,s*1.25,1.66),(x,s*2.39,3.58),.07,black,truck)
+for i in range(4):
+ rod((25.6,-.6+i*.34,47.3),(25.6,-.33+i*.34,47.3),.72,steel,c,32)
+for x in [-16,-8,0,8,12]:
+ ring((x,0,4.19),2.461,.013,zinc,truck).rotation_euler.y=pi/2
 
 for n in range(6):
  b.ops.mesh.primitive_ico_sphere_add(subdivisions=2)
@@ -168,3 +209,5 @@ for n in range(6):
  for _ in range(600):
   x=random.uniform(-38,42);y=random.uniform(-13,23);s=random.uniform(.012,.067)*(1 if abs(y)<5 else random.uniform(1,4))
   o=rock.copy();sc.collection.objects.link(o);o.scale=(s,s*.73,s*.56);o.rotation_euler.z=x;o.location=(x,y,height(x,y))
+if shot=='arrival' and frames>1:
+ exec(Path(__file__).with_name('export_site.py').read_text(encoding='utf8'))
