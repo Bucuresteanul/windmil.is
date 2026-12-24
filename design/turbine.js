@@ -174,12 +174,23 @@ function setup(canvas,warm=false){
  const sky=getComputedStyle(document.documentElement).getPropertyValue('--hero').match(/data:image[^"')]+/);
  if(sky)new T.TextureLoader().load(sky[0],image=>{
   image.mapping=T.EquirectangularReflectionMapping;image.colorSpace=T.SRGBColorSpace;
-  scene.environment=image;scene.environmentIntensity=warm?.84:1.68;
+  // Reconstruct a high intensity sun lobe over the photographic sky.
+  const skyCanvas=document.createElement('canvas');skyCanvas.width=512;skyCanvas.height=256;
+  const ctx=skyCanvas.getContext('2d');ctx.drawImage(image.image,0,0,512,256);
+  const bytes=ctx.getImageData(0,0,512,256).data,hdr=new Uint16Array(bytes.length);
+  for(let i=0;i<bytes.length;i+=4){
+   const x=i/4%512,y=i>>11,sun=36*Math.exp(-((x-197)**2+(y-84)**2)/14);
+   for(let c=0;c<3;c++)hdr[i+c]=T.DataUtils.toHalfFloat((bytes[i+c]/255)**2.2+sun*(1-c*.14));
+   hdr[i+3]=15360
+  }
+  const skyMap=new T.DataTexture(hdr,512,256,T.RGBAFormat,T.HalfFloatType);
+  skyMap.flipY=true;skyMap.mapping=image.mapping;skyMap.needsUpdate=true;
+  scene.environment=skyMap;scene.environmentIntensity=warm?.78:1.48;image.dispose();
   canvas.dispatchEvent(new Event('skyready'))
  });
  function view(size,x,y,z,angle,elevation){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-  const d=Math.min(1.7,devicePixelRatio,(warm?1400:1850)/Math.max(w,h));
+  const d=Math.min(navigator.connection?.saveData||navigator.deviceMemory<4?1:1.7,devicePixelRatio,(warm?1400:1850)/Math.max(w,h));
   if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d))r.setSize(Math.floor(w*d),Math.floor(h*d),false);
   let distance=420;
   if(warm){
@@ -230,6 +241,10 @@ function foundation(scene){
  rocks.castShadow=rocks.receiveShadow=true;soil.add(rocks);
  const grade=mesh(soil,new T.RingGeometry(15.7,62,128),gravel,0,-.025,0);
  grade.rotation.x=-pi/2;
+ const distance=mesh(soil,new T.RingGeometry(61.95,220,128,5),gravel,0,-.045,0);
+ distance.rotation.x=-pi/2;
+ const uv=distance.geometry.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*4,uv.getY(i)*4);
  const apronEdge=mesh(soil,new T.CylinderGeometry(62,60,5,128,1,true),earth,0,-2.53,0);
  for(let i=0;i<12;i++){
   const a=i*pi/6,x=16.5*Math.cos(a),z=16.5*Math.sin(a);
@@ -266,7 +281,8 @@ function foundation(scene){
  const fill=cyl(scene,gravel,16,.21,0,-.16,0,16,96);
  // Let the coastal plate take over as the camera moves out of the excavation.
  for(const m of [earth,gravel,cement])m.transparent=true;
- return {soil,bars,bolts,pour,fill}
+ const cut=cyl(scene,earth,15.72,3.8,0,-1.92,0,13,128);
+ return {soil,bars,bolts,pour,fill,cut}
 }
 function crane(scene){
  const c=group(scene);
@@ -358,17 +374,48 @@ const steps=[
  ['Reinforcement','Armadura','Radial bars and steel rings form the reinforcement cage.','Las barras radiales y los anillos forman la armadura.'],
  ['Anchor cage','Anclajes','The bolt circle marks the connection to the tower.','Los pernos definen la unión con la torre.'],
  ['Concrete','Hormigonado','Concrete encloses the cage, leaving the anchor ends exposed.','El hormigón envuelve la armadura y deja los extremos de los pernos a la vista.'],
+ ['Transport','Transporte','A long trailer carries a tubular section to the lifting area.','Un remolque lleva un tramo tubular a la zona de izado.'],
  ['Tower sections','Tramos de torre','The crane positions successive tower sections.','La grúa coloca los tramos de torre uno sobre otro.'],
  ['Nacelle lift','Izaje de góndola','The nacelle moves into position over the upper flange.','La góndola se sitúa sobre la brida superior.'],
- ['Rotor lift','Izaje del rotor','In this illustration the blades and hub rise together.','En este ejemplo las palas y el buje se elevan juntos.'],
+ ['Hub lift','Montaje del buje','The hub aligns with the drive shaft.','El buje se alinea con el eje.'],
+ ...[1,2,3].map(i=>['Blade '+i,'Pala '+i,'The crane aligns the blade root with the pitch bearing.','La grúa alinea la raíz de la pala con el rodamiento de paso.']),
  ['Assembly complete','Conjunto montado','The assembled turbine is shown before commissioning.','Así queda el aerogenerador montado antes de su puesta en marcha.']
 ];
 let lang=()=>document.documentElement.lang==='es'?1:0;
+function transport(scene){
+ const truck=group(scene),glass=mat(0x163143,.55,.13),lamp=mat(0xffedc4);
+ box(truck,steel,38,.44,2.7,0,1.31,0);
+ box(truck,gold,3.8,3,2.85,18,2.48,0,.24);
+ box(truck,glass,3.05,1.2,2.89,18.48,3,0,.15);
+ box(truck,shadow,.13,1.14,2.21,19.93,1.61,0);
+ for(const side of [-1,1]){
+  box(truck,lamp,.14,.26,.45,19.95,1.28,side*1.14);
+  box(truck,gold,34,.21,.12,-2,1.45,side*1.4);
+  for(const x of [-18,-16.5,-15,-13.5,-12,12,13.5,18]){
+   cyl(truck,shadow,.65,.49,x,.65,side*1.27).rotation.x=pi/2;
+   cyl(truck,zinc,.36,.52,x,.65,side*1.28).rotation.x=pi/2;
+  }
+ }
+ for(const x of [-14,10]){
+  box(truck,gold,.64,.65,3.9,x,1.86,0);
+  cyl(truck,steel,2.57,.21,x,4.35,0).rotation.z=pi/2
+ }
+ cyl(truck,paint,2.5,32,-2,4.35,0,2.28).rotation.z=pi/2;
+ for(const x of [-18,14])cyl(truck,zinc,x<0?2.54:2.33,.16,x,4.35,0).rotation.z=pi/2;
+ for(const x of [-14,10]){
+   for(const z of [-1,1])rod(truck,steel,[x,1.53,1.48*z],[x,3.4,2.38*z],.085)
+ }
+ batch(truck);
+ const shade=document.createElement('canvas');shade.width=256;shade.height=64;
+ const ctx=shade.getContext('2d');ctx.filter='blur(6px)';ctx.fillStyle='#100c09b0';ctx.fillRect(12,14,232,36);
+ mesh(truck,new T.PlaneGeometry(44,7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}),0,.01,0).rotation.x=-pi/2;
+ return truck
+}
 function lab(){
  const canvas=$('#viewer'),range=$('#amount'),lab=$('#lab'),story=$('#story');
- let scene,view,t,f,lift;
+ let scene,view,t,f,lift,truck;
  try{
-  ({scene,view}=setup(canvas));t=turbine(scene);f=foundation(scene);lift=crane(scene);
+  ({scene,view}=setup(canvas));t=turbine(scene);f=foundation(scene);lift=crane(scene);truck=transport(scene);
   canvas.hidden=false
  }catch(e){lab.classList.add('flat');console.warn('Static preview',e)}
  let detail=true,angle=-1.05,tilt=.22,chosen=2,p=0,drag,scale=1,flight=0;
@@ -389,19 +436,19 @@ function lab(){
    if(detail){range.value=comparison.value;angle=comparison.angle;tilt=comparison.tilt;scale=comparison.scale}
    comparison=null
   }
-  let l=lang(),k=detail?chosen:Math.min(7,Math.floor(p*8)),entry=(detail?texts:steps)[k];
+  let l=lang(),k=detail?chosen:Math.min(11,Math.floor(p*12)),entry=(detail?texts:steps)[k];
   if($('#partName').textContent!==entry[l]){
    const caption=$('#lab .part');
    caption.classList.remove('refresh');void caption.offsetWidth;caption.classList.add('refresh');
-   lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k<7?'lift':'coast';
+   lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k===4?'road':k<11?'lift':'coast';
    $('#partName').textContent=entry[l];$('#partText').textContent=entry[l+2];
-   $('#counter').textContent='0'+(k+1)+' / 0'+(detail?5:8);
+   $('#counter').textContent=String(k+1).padStart(2,'0')+' / '+(detail?'05':'12');
    $('#staticView').style.backgroundImage='var(--'+lab.dataset.shot+')'
   }
   lab.classList.toggle('building',!detail);
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',chosen===i));
   modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===Number(!detail)));
-  $('#readout').textContent=range.value+'%';
+  $('#readout').textContent=Number(range.value).toFixed(0)+'%';
   range.style.setProperty('--value',range.value+'%');
   if(!view||!t||!f||!lift)return;
   const {sections,top,hub,drive,shell,blades}=t;
@@ -411,7 +458,7 @@ function lab(){
   sections.forEach((o,i)=>o.position.y=i*32);
   shell.position.set(0,0,0);top.position.y=98+spread*5;
   drive.position.z=3.55+spread*7;hub.position.z=6.1+spread*15;hub.position.y=0;
-  hub.rotation.z=comparing?.49:-.42;blades.forEach(g=>g.position.y=2.12+spread*6);
+  hub.rotation.z=comparing?.49:-.42;truck.visible=false;blades.forEach(g=>{g.visible=true;g.position.set(0,2.12+spread*6,0)});
   if(detail){
    if(!moving)framing=focus();
    const away=ramp(transition,0,.7),down=ramp(transition,.28,.97);
@@ -419,11 +466,18 @@ function lab(){
    view(mix(span*scale,172,away),0,mix(height,10,down),
      depth*(1-away),angle+.47*away,tilt+.34*down);return
   }
-  const u=p*8;
-  lab.style.setProperty('--coastal',ramp(u,3.8,4.62));
+  const phase=p*12, transit=ramp(phase,3.65,4.22)*(1-ramp(phase,4.7,5.31));
+  const u=phase<4?phase:phase<5?4:phase<8?phase-1:phase<11?7:phase-4;
+  truck.visible=phase>3.75&&phase<5.2;
+  truck.position.set(-65+130*ramp(phase,3.75,5.2),0,13);
+  lab.style.setProperty('--coastal',Math.max(transit,ramp(u,3.8,4.62)));
   const opacity=1-ramp(u,4.12,4.85);
+  f.cut.visible=u<.92;
+  f.cut.position.y=-1.92-3.8*ramp(u,0,.92);
+  f.cut.scale.x=f.cut.scale.z=1-.18*ramp(u,0,.92);
   f.soil.visible=opacity>0;
-  f.fill.visible=opacity>0&&u>3.88;
+  f.fill.visible=opacity>0&&u>3.8;
+  f.fill.position.y=-3.6+3.44*ramp(u,3.8,4);
   f.soil.children.forEach(o=>{if(o.material.transparent)o.material.opacity=opacity});
   f.pour.visible=u<4.85;
   f.bars.visible=u>.9&&u<4.12;
@@ -431,13 +485,13 @@ function lab(){
   f.bars.position.y=(1-ramp(u,.9,1.9))*7;
   f.bolts.position.y=(1-ramp(u,1.93,2.88))*9;
   f.pour.scale.y=Math.max(.001,ramp(u,2.97,3.8));
-  const away=ramp(u,3.61,4.52),arrive=ramp(u,3.65,4.1),leave=ramp(u,6.99,7.65);
-  lift.c.visible=u>=3.65&&u<7.65;
-  lift.c.position.set(-34.8-55*(1-arrive+leave),0,-5);
+  const away=ramp(phase,4.72,5.42),leave=ramp(u,7,7.58);
+  lift.c.visible=phase>=4.8&&u<7.65;
+  lift.c.position.set(-34.8-55*(1-ramp(phase,4.8,5.19))+175*leave,0,-5);
   let hook=40,reach=0;
   sections.forEach((g,i)=>{
     const a=4+i/3, q=clamp((u-a)*3);
-    g.visible=u>=a;g.position.x=17*(1-ramp(q,.12,.65));
+    g.visible=u>=a&&phase>=5;g.position.x=17*(1-ramp(q,.12,.65));
     g.position.y=32*i*ramp(q,0,.48)+12*Math.sin(q*pi);
     if(u>=a&&u<a+1/3){hook=g.position.y+36;reach=g.position.x}
   });
@@ -451,7 +505,17 @@ function lab(){
   hub.rotation.z=-pi/3*ramp(u,6,6.8);
   hub.position.y=-53*(1-ramp(u,6,6.65))+5*Math.sin(pi*clamp(u-6));
   hub.position.z=6.1+27*(1-ramp(u,6.58,7));
-  if(u>=6){hook=top.position.y+hub.position.y+6+22*leave;lift.c.position.z=hub.position.z}
+  if(u>=6){hook=top.position.y+hub.position.y+6+13*leave;lift.c.position.z=hub.position.z}
+  const index=Math.min(2,Math.max(0,Math.floor(phase-8))),q=clamp(phase-8-index);
+  hub.rotation.z=-pi/2*ramp(phase,7,8)-2*pi/3*(index+(index<2?ramp(q,.82,1):0))-pi*ramp(phase,11,12);
+  blades.forEach((g,i)=>{
+    g.visible=phase>=8+i;
+    if(i!==index||phase<8||phase>=11)return;
+    const rise=ramp(q,0,.52),seat=ramp(q,.53,.78);
+    g.position.set(92*(1-rise)-.6*Math.sin(pi*rise),2.12+7*(1-seat),14*(1-ramp(q,.32,.6)));
+    hook=98-g.position.x+5.7+10*ramp(q,.78,.97);
+    reach=24+g.position.y;lift.c.position.z=6.1+g.position.z
+  });
   lift.lift(hook,reach,rig);
   const wide=ramp(u,5.48,6.18);
   // Follow the load into the upper flange, then pull back for rotor rigging.
@@ -459,8 +523,9 @@ function lab(){
   const macro=ramp(u,1.75,2.52)*(1-ramp(u,2.79,3.23));
   const size=mix(39+119*away+54*wide,29,close)-21*macro;
   const centerY=mix(-2+71*away+23*wide-6*ramp(u,6.9,7.85),top.position.y-3,close);
-  view((size+18*transition)*scale,mix(-9*away*(1-leave),top.position.x-4,close),centerY,0,
-    angle+1.05-.62+.59*p+1.28*close,tilt+.55-.61*away-.21*close-.31*macro)
+  const alignment=ramp(phase,7.65,8.35)*(1-ramp(phase,10.8,11.6));
+  view(mix(size+18*transition-35*alignment,54,transit)*scale,mix(mix(-9*away*(1-leave),top.position.x-4,close)+23*alignment,truck.position.x*.64,transit),mix(centerY,4,transit),13*transit,
+    angle+1.05-.62+.59*p+1.28*close,tilt+.55-.61*away-.21*close-.31*macro-.63*transit)
  }
  function mode(isDetail){
   cancelFlight();detail=isDetail;range.value=detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
@@ -469,7 +534,23 @@ function lab(){
   transition=value;
   $('#viewport').style.setProperty('--bridge',ramp(value,.45,.96))
  }
+ let tour=0;
+ $('#pause').addEventListener('click',()=>pauseTour());
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseTour()});
+ const play=$('#tour');
+ function pauseTour(){cancelAnimationFrame(tour);tour=0;play.textContent='▶';play.setAttribute('aria-pressed','false')}
+ play.onclick=()=>{
+  if(tour){pauseTour();return}
+  cancelFollow();if(detail||p>=.999)p=0;mode(false);
+  let prev=performance.now();
+  function frame(now){
+   p=Math.min(1,p+Math.min(90,now-prev)/42000);prev=now;range.value=Math.round(p*100);draw();
+   if(p===1)pauseTour();else tour=requestAnimationFrame(frame)
+  }
+  play.textContent='Ⅱ';play.setAttribute('aria-pressed','true');tour=requestAnimationFrame(frame)
+ };
  function cancelFollow(){
+  pauseTour();
   cancelAnimationFrame(follow);follow=0;lastTime=0;handoff(0)
  }
  function track(now){
@@ -481,7 +562,7 @@ function lab(){
   range.value=Math.round(p*100);draw();
   if(p!==target)follow=requestAnimationFrame(track);else lastTime=0
  }
- function scroll(){
+ function scroll(){pauseTour();
   const b=story.getBoundingClientRect(),h=b.height-lab.offsetHeight;
   if(h<10||stop()||lab.classList.contains('expanded'))return;
   if(b.top>75||b.bottom<70){if(transition){cancelFollow();draw()}return}
@@ -518,7 +599,7 @@ function lab(){
  canvas.onpointermove=e=>{if(!drag)return;angle=drag[2]+(drag[0]-e.clientX)*.009;tilt=Math.min(.91,Math.max(-.46,drag[3]+(e.clientY-drag[1])*.006));draw()};
  canvas.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();angle+=(e.key==='ArrowRight')*.15-(e.key==='ArrowLeft')*.15;tilt=Math.max(-.46,Math.min(.91,tilt+(e.key==='ArrowUp')*.1-(e.key==='ArrowDown')*.1));draw()};
  all('[data-mode]').forEach(a=>a.onclick=e=>{
-  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.34,.72,.99][n]||0;mode(n===0);
+  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.25,.56,.99][n]||0;mode(n===0);
   const b=story.getBoundingClientRect();scrollTo({top:scrollY+b.top-72+(n&&!stop()?.15+.85*p:0)*Math.max(0,b.height-lab.offsetHeight),behavior:'instant'})
  });
  const expand=$('#expand');
