@@ -9,6 +9,8 @@ async function unpack(){
  if(!response.ok)throw Error('Site mesh '+response.status);
  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
+let light;
+export const daylight=()=>light??=new HDRLoader().loadAsync(url('sky.hdr')).catch(e=>{light=null;throw e});
 export async function makeSite(renderer,canvas){
  const loader=new T.TextureLoader();
  async function soil(name){
@@ -19,7 +21,7 @@ export async function makeSite(renderer,canvas){
   map.colorSpace=T.SRGBColorSpace;
   return new T.MeshStandardMaterial({map,normalMap,roughnessMap,normalScale:new T.Vector2(.83,.83)})
  }
- const [data,sky,bed,lane]=await Promise.all([unpack(),new HDRLoader().loadAsync(url('sky.hdr')),soil('rock'),soil('lane')]);
+ const [data,sky,bed,lane]=await Promise.all([unpack(),daylight(),soil('rock'),soil('lane')]);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.2,600);
  sky.mapping=T.EquirectangularReflectionMapping;
  scene.background=scene.environment=sky;scene.environmentIntensity=.39;scene.backgroundIntensity=.74;

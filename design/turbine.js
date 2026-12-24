@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeSite} from './site.js';
+import {makeSite,daylight} from './site.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
@@ -171,6 +171,20 @@ function setup(canvas,warm=false){
   sun.castShadow=true;sun.shadow.mapSize.set(res,res);
   sun.shadow.normalBias=.023;sun.shadow.bias=-.00015;scene.add(sun.target)
  }
+ if(!warm&&!navigator.connection?.saveData){
+  // Use the same photographed light field as the construction yard.
+  const near=new IntersectionObserver(([entry])=>{
+   if(!entry.isIntersecting)return;
+   near.disconnect();
+   daylight().then(hdr=>{
+    if(scene.environment)scene.environment.dispose();
+    hdr.mapping=T.EquirectangularReflectionMapping;
+    scene.environment=hdr;scene.environmentIntensity=.61;
+    canvas.dispatchEvent(new Event('skyready'))
+   }).catch(()=>{})
+  },{rootMargin:'100% 0px'});
+  near.observe(canvas)
+ }
  // Use the site's coastal sky for indirect illumination and metallic reflections.
  const sky=getComputedStyle(document.documentElement).getPropertyValue('--hero').match(/data:image[^"')]+/);
  if(sky)new T.TextureLoader().load(sky[0],image=>{
@@ -186,7 +200,7 @@ function setup(canvas,warm=false){
   }
   const skyMap=new T.DataTexture(hdr,512,256,T.RGBAFormat,T.HalfFloatType);
   skyMap.flipY=true;skyMap.mapping=image.mapping;skyMap.needsUpdate=true;
-  scene.environment=skyMap;scene.environmentIntensity=warm?.78:1.48;image.dispose();
+  if(!scene.environment){scene.environment=skyMap;scene.environmentIntensity=warm?.78:1.48}else skyMap.dispose();image.dispose();
   canvas.dispatchEvent(new Event('skyready'))
  });
  function view(size,x,y,z,angle,elevation,match=0){
@@ -290,7 +304,29 @@ function foundation(scene){
  // Let the coastal plate take over as the camera moves out of the excavation.
  for(const m of [earth,gravel,cement])m.transparent=true;
  const cut=cyl(scene,earth,15.72,3.8,0,-1.92,0,13,128);
- return {soil,bars,bolts,pour,fill,cut}
+ // Section the actual three cast profiles. Each exposed radial face follows its slope.
+ const core=group(scene,0,-3.53,0), jacket=cement.clone();
+ jacket.transparent=false;
+ const face=aggregate('#e0d8c5',.093);face.side=T.DoubleSide;
+ const slices=pour.children.map(part=>{
+  const {radiusTop:a,radiusBottom:b,height:h}=part.geometry.parameters;
+  const wall=mesh(core,part.geometry.clone(),jacket,0,part.position.y,0);
+  const border=new T.PlaneGeometry(1,h);
+  const pos=border.attributes.position;
+  for(let i=0;i<4;i++)pos.setX(i,(i%2)*(i<2?a:b));
+  border.computeBoundingSphere();
+  return {a,b,h,wall,ends:[0,1].map(()=>mesh(core,border,face,0,part.position.y,0))}
+ });
+ let extent=-1;
+ function reveal(q){
+  if(q===extent)return;extent=q;
+  const hole=q*1.67*pi,start=-1.05+hole/2,arc=2*pi-hole;
+  for(const {a,b,h,wall,ends} of slices){
+   wall.geometry.dispose();wall.geometry=new T.CylinderGeometry(a,b,h,112,1,false,start,arc);
+   ends.forEach((plane,i)=>{plane.visible=q>0;plane.rotation.y=start+i*arc-pi/2})
+  }
+ }
+ return {soil,bars,bolts,pour,fill,cut,core,reveal}
 }
 function crane(scene){
  const c=group(scene);
@@ -436,6 +472,28 @@ function lab(){
  };
  function cancelFlight(){cancelAnimationFrame(flight);moving=false}
  const buttons=all('#pieces button'),modes=all('#modes button');
+ let sliced=false,manualY=0;
+ const slice=$('#sectionMode'),picker=$('#chapters'), label=$('#lab h2');
+ function menuLabels(){
+  picker.replaceChildren(...steps.map((s,i)=>new Option(String(i+1).padStart(2,'0')+'   '+s[lang()],i)));
+  picker.lang=lang()?'es':'en'
+ }
+ function jump(i){
+  cancelFollow();cancelFlight();
+  i=(i+steps.length)%steps.length;
+  p=(i+(i===3?.79:i===7?.74:.55))/steps.length;
+  lab.classList.remove('still');$('#compare').setAttribute('aria-pressed','false');
+  mode(false);
+  // Keep the scroll playhead aligned after a manual seek.
+  const b=story.getBoundingClientRect(),h=b.height-lab.offsetHeight;
+  if(!stop()&&h>10&&!lab.classList.contains('expanded'))
+   scrollTo({top:scrollY+b.top-72+(.15+.85*p)*h,behavior:'instant'})
+ }
+ picker.onchange=()=>jump(picker.selectedIndex);
+ $('#earlier').onclick=()=>jump(picker.selectedIndex-1);
+ $('#later').onclick=()=>jump(picker.selectedIndex+1);
+ slice.onclick=()=>{cancelFollow();mode(false,true)};
+
  // Limit decoder work to one pending seek. Keep the 3D view live under the plate.
  const arrival=$('#arrival'),crawler=$('#crawler');
  let craneTime=0,craneAlpha=0;
@@ -453,15 +511,20 @@ function lab(){
  }
  arrival.onloadeddata=arrival.onseeked=syncArrival;
  function draw(){
-  const clock=p*13;
+  const clock=sliced?3.8:p*13;
+  if(picker.lang!==(lang()?'es':'en')){menuLabels();manualY=null}
+  const heading=sliced?['Foundation section','Corte de la base']:detail?['Inside a turbine','Anatomía de una turbina']:['Building a turbine','Montaje de la turbina'];
+  if(label.textContent!==heading[lang()])label.textContent=heading[lang()];
+  if(lab.classList.contains('sliced')!==sliced)lab.classList.toggle('sliced',sliced);
+  if(f)f.core.visible=sliced;
   if(detail||clock<4.115||clock>5.865){
    canvas.removeAttribute('data-site');prepared=null
   }
-  if(!detail&&renderer&&!loading&&clock>1.8&&clock<6.4&&!navigator.connection?.saveData){
+  if(!detail&&!sliced&&renderer&&!loading&&clock>1.8&&clock<6.4&&!navigator.connection?.saveData){
    loading=makeSite(renderer,canvas).then(fn=>{site=fn;draw()}).catch(e=>console.warn('Using lightweight construction view',e))
   }
   if(detail||clock<4.8||clock>6.2){craneAlpha=0;crawler.style.opacity=0}
-  if(detail||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
+  if(detail||sliced||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
   const comparing=detail&&lab.classList.contains('still');
   if(comparing&&!comparison){
    comparison={value:range.value,angle,tilt,scale};
@@ -471,26 +534,30 @@ function lab(){
    comparison=null
   }
   let l=lang(),k=detail?chosen:Math.min(12,Math.floor(clock)),entry=(detail?texts:steps)[k];
+  if(sliced)entry=['Inside the concrete','Interior del hormigón','Move the slider to expose the steel cage and the tower anchor bolts. Drag to inspect the cut.','Abre el corte con el control para ver la armadura y los pernos de la torre. Arrastra para girar.'];
+  picker.selectedIndex=k;
+  range.setAttribute('aria-valuetext',entry[l]+' '+Math.round(range.value)+'%');
   if($('#partName').textContent!==entry[l]){
    const caption=$('#lab .part');
    caption.classList.remove('refresh');void caption.offsetWidth;caption.classList.add('refresh');
    lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k===4?'arrival':k===5?'crawler':k<12?'lift':'coast';
    $('#partName').textContent=entry[l];$('#partText').textContent=entry[l+2];
-   $('#counter').textContent=String(k+1).padStart(2,'0')+' / '+(detail?'05':'13');
+   $('#counter').textContent=sliced?(l?'SECCIÓN 3D':'3D SECTION'):String(k+1).padStart(2,'0')+' / '+(detail?'05':'13');
    $('#staticView').style.backgroundImage='var(--'+lab.dataset.shot+')'
   }
   lab.classList.toggle('building',!detail);
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',chosen===i));
-  modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===Number(!detail)));
+  modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===(sliced?2:Number(!detail))));
   $('#readout').textContent=Number(range.value).toFixed(0)+'%';
   range.style.setProperty('--value',range.value+'%');
   if(!view||!t||!f||!lift)return;
   const {sections,top,hub,drive,shell,blades}=t;
   const spread=detail?+range.value/100*(1-ramp(transition,0,.51)):0;
-  Object.values(f).forEach(o=>o.visible=!detail);lift.c.visible=false;
+  for(const o of [f.cut,f.soil,f.pour,f.fill,f.bars,f.bolts])o.visible=!detail;
+  lift.c.visible=false;
   for(const g of [...sections,top,hub])g.visible=true;
-  sections.forEach((o,i)=>o.position.y=i*32);
-  shell.position.set(0,0,0);top.position.y=98+spread*5;
+  sections.forEach((o,i)=>o.position.set(0,i*32,0));
+  shell.position.set(0,0,0);top.position.set(0,98+spread*5,0);
   drive.position.z=3.55+spread*7;hub.position.z=6.1+spread*15;hub.position.y=0;
   hub.rotation.z=comparing?.49:-.42;truck.visible=false;blades.forEach(g=>{g.visible=true;g.position.set(0,2.12+spread*6,0)});
   if(detail){
@@ -499,6 +566,14 @@ function lab(){
    const [span,height,depth]=comparing?[30+16*spread,98+spread*5,1.3+6*spread]:framing;
    view(mix(span*scale,172,away),0,mix(height,10,down),
      depth*(1-away),angle+.47*away,tilt+.34*down);return
+  }
+  if(sliced){
+   for(const g of [...sections,top,f.fill,f.cut,f.soil,f.pour])g.visible=false;
+   f.bars.position.y=f.bolts.position.y=0;f.bars.visible=f.bolts.visible=true;
+   f.reveal(+range.value/100);
+   lab.style.setProperty('--coastal',0);
+   view(30*scale,0,-1.7,0,angle,tilt+.24);
+   return
   }
   const phase=clock-clamp(clock-5), transit=ramp(phase,3.69,4.03)*(1-ramp(phase,4.94,5.28));
   const take=clamp((phase-3.93)/1.1);
@@ -603,8 +678,9 @@ function lab(){
     angle+1.05+mix(-.62+.59*p+1.28*close,Math.atan2(dx,dz),transit),
     tilt-.22+mix(.77-.61*away-.21*close-.31*macro,Math.atan2(dy,Math.hypot(dx,dz)),transit),transit)
  }
- function mode(isDetail){
-  cancelFlight();detail=isDetail;range.value=detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
+ function mode(isDetail,cut=false){
+  sliced=cut;if(cut)manualY=null;
+  cancelFlight();detail=isDetail;range.value=cut?47:detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
  }
  function handoff(value){
   transition=value;
@@ -638,10 +714,12 @@ function lab(){
   range.value=Math.round(p*100);draw();
   if(p!==target)follow=requestAnimationFrame(track);else lastTime=0
  }
- function scroll(){pauseTour();
+ function scroll(){
   const b=story.getBoundingClientRect(),h=b.height-lab.offsetHeight;
   if(h<10||stop()||lab.classList.contains('expanded'))return;
   if(b.top>75||b.bottom<70){if(transition){cancelFollow();draw()}return}
+  if(sliced){if(manualY===null||Math.abs(scrollY-manualY)<12)return;mode(false)}
+  pauseTour();
   const ratio=(72-b.top)/h;
   if(ratio<.15){
    cancelFollow();handoff(ramp(ratio,.025,.15));
@@ -665,8 +743,8 @@ function lab(){
   }
   fly(start)
  });
- modes.forEach((b,i)=>b.onclick=()=>{cancelFollow();mode(i===0)});
- range.oninput=()=>{cancelFollow();cancelFlight();if(!detail)p=range.value/100;draw()};
+ modes.slice(0,2).forEach((b,i)=>b.onclick=()=>{cancelFollow();mode(i===0)});
+ range.oninput=()=>{cancelFollow();cancelFlight();if(!detail&&!sliced)p=range.value/100;draw()};
  $('#reset').onclick=()=>{cancelFollow();angle=-1.05;tilt=.22;scale=1;draw()};
  function zoom(n){pauseTour();scale=Math.max(.42,Math.min(2.4,scale*n));draw()}
  $('#closer').onclick=()=>zoom(.8);$('#farther').onclick=()=>zoom(1.25);
@@ -675,8 +753,8 @@ function lab(){
  canvas.onpointermove=e=>{if(!drag)return;angle=drag[2]+(drag[0]-e.clientX)*.009;tilt=Math.min(.91,Math.max(-.46,drag[3]+(e.clientY-drag[1])*.006));draw()};
  canvas.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();angle+=(e.key==='ArrowRight')*.15-(e.key==='ArrowLeft')*.15;tilt=Math.max(-.46,Math.min(.91,tilt+(e.key==='ArrowUp')*.1-(e.key==='ArrowDown')*.1));draw()};
  all('[data-mode]').forEach(a=>a.onclick=e=>{
-  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.25,.58,.99][n]||0;mode(n===0);
-  const b=story.getBoundingClientRect();scrollTo({top:scrollY+b.top-72+(n&&!stop()?.15+.85*p:0)*Math.max(0,b.height-lab.offsetHeight),behavior:'instant'})
+  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.25,.58,.99,.29][n]||0;mode(n===0,n===4);
+  const b=story.getBoundingClientRect();scrollTo({top:scrollY+b.top-72+(n&&!stop()?.15+.85*p:0)*Math.max(0,b.height-lab.offsetHeight),behavior:'instant'});manualY=null
  });
  const expand=$('#expand');
  function enlarge(open){
@@ -689,6 +767,11 @@ function lab(){
  }
  expand.onclick=()=>enlarge(!lab.classList.contains('expanded'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lab.classList.contains('expanded'))enlarge(false)});
+ function resume(e){
+  if(e.type==='keydown'&&(!['PageUp','PageDown','Space','ArrowUp','ArrowDown','Home','End'].includes(e.code)||e.target.closest('button,input,select,canvas')))return;
+  if(sliced&&manualY===null&&(e.type==='wheel'||!e.target.closest('button,input,select,a,canvas')))manualY=scrollY
+ }
+ for(const event of ['wheel','touchstart','keydown','pointerdown'])addEventListener(event,resume,{passive:true});
  addEventListener('scroll',scroll,{passive:true});
  new ResizeObserver(draw).observe(canvas);
  new MutationObserver(draw).observe(lab,{attributes:true,attributeFilter:['class']});
