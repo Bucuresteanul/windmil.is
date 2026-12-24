@@ -23,12 +23,16 @@ async function sync(env) {
 
 // Fixed release. Reject incomplete transfers before they enter the preview cache.
 const release='46b7223fe3e70426854bb4855dfa0f21bd71fc6d';
-const siteRelease='154d87fbcf10b91a34e51bef808c47db3038215b';
-const sizes={'arrival.mp4':8852562,'arrival.webm':3255858,'crawler.mp4':6927623,'crawler.webm':2723111,
+const siteRelease='c4f4194c68a45ce5c52f286f45c58971125de9b0';
+const siteSizes={'arrival.mp4':9245238,'arrival.webm':3396767,'crawler.mp4':6657992,'crawler.webm':2668578,
+  'sky.hdr':1173154,'site.bin':1412166,
+  'lane-diff.webp':393772,'lane-nor_gl.webp':612308,'lane-rough.webp':31566,
+  'rock-diff.webp':230258,'rock-nor_gl.webp':377900,'rock-rough.webp':64346};
+const sizes={...siteSizes,
   'base.mp4':7219840,'lift.mp4':7144156,'rotor.mp4':3274345,'reel.mp4':15700391,
   'base.webm':3800307,'lift.webm':1699344,'rotor.webm':813898,'reel.webm':5650257};
 async function film(request,env,ctx,path){
-  const ref=/^\/film\/(arrival|crawler)\./.test(path)?siteRelease:release;
+  const ref=Object.hasOwn(siteSizes,path.slice(6))?siteRelease:release;
   const key=ref+path;
   let bytes=await env.SITE.get(key,'arrayBuffer');
   if(!bytes){
@@ -39,7 +43,8 @@ async function film(request,env,ctx,path){
     ctx.waitUntil(env.SITE.put(key,bytes));
   }
   const size=bytes.byteLength;
-  const headers={'Content-Type':path.endsWith('.mp4')?'video/mp4':'video/webm',
+  const types={mp4:'video/mp4',webm:'video/webm',webp:'image/webp',hdr:'image/vnd.radiance',bin:'application/octet-stream'};
+  const headers={'Content-Type':types[path.split('.').pop()],
     'Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400',
     'X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'};
   const range=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||'');
@@ -61,7 +66,7 @@ export default {
       return new Response(null,{status:404});
     if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
     const path=new URL(request.url).pathname;
-    if(/^\/film\/(base|lift|rotor|reel|arrival|crawler)\.(mp4|webm)$/.test(path))return film(request,env,ctx,path);
+    if(path.startsWith('/film/')&&Object.hasOwn(sizes,path.slice(6)))return film(request,env,ctx,path);
     if (!['/','/index.html'].includes(path))
       return new Response('Not found',{status:404});
     let live = await env.SITE.get('preview-v2','json').catch(() => null);

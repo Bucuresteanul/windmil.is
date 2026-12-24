@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeSite} from './site.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)];
@@ -218,7 +219,7 @@ function setup(canvas,warm=false){
   }
   cam.lookAt(x,y,z);r.render(scene,cam)
  }
- return {scene,view}
+ return {scene,view,renderer:r}
 }
 function foundation(scene){
  const soil=group(scene),bars=group(scene),bolts=group(scene),pour=group(scene);
@@ -421,9 +422,9 @@ function transport(scene){
 }
 function lab(){
  const canvas=$('#viewer'),range=$('#amount'),lab=$('#lab'),story=$('#story');
- let scene,view,t,f,lift,truck;
+ let scene,view,t,f,lift,truck,renderer,site,loading,prepared;
  try{
-  ({scene,view}=setup(canvas));t=turbine(scene);f=foundation(scene);lift=crane(scene);truck=transport(scene);
+  ({scene,view,renderer}=setup(canvas));t=turbine(scene);f=foundation(scene);lift=crane(scene);truck=transport(scene);
   canvas.hidden=false
  }catch(e){lab.classList.add('flat');console.warn('Static preview',e)}
  let detail=true,angle=-1.05,tilt=.22,chosen=2,p=0,drag,scale=1,flight=0;
@@ -453,6 +454,12 @@ function lab(){
  arrival.onloadeddata=arrival.onseeked=syncArrival;
  function draw(){
   const clock=p*13;
+  if(detail||clock<4.115||clock>5.865){
+   canvas.removeAttribute('data-site');prepared=null
+  }
+  if(!detail&&renderer&&!loading&&clock>1.8&&clock<6.4&&!navigator.connection?.saveData){
+   loading=makeSite(renderer,canvas).then(fn=>{site=fn;draw()}).catch(e=>console.warn('Using lightweight construction view',e))
+  }
   if(detail||clock<4.8||clock>6.2){craneAlpha=0;crawler.style.opacity=0}
   if(detail||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
   const comparing=detail&&lab.classList.contains('still');
@@ -496,10 +503,10 @@ function lab(){
   const phase=clock-clamp(clock-5), transit=ramp(phase,3.69,4.03)*(1-ramp(phase,4.94,5.28));
   const take=clamp((phase-3.93)/1.1);
   if(phase>2.7&&phase<5.31&&!arrival.hasAttribute('src')&&!navigator.connection?.saveData){
-   arrival.preload='auto';arrival.src='film/arrival.'+(arrival.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm');
+   arrival.preload='auto';arrival.src='film/arrival.'+(arrival.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm')+'?v=6';
   }
   desired=Math.round(95*take)/24;
-  const lock=1-ramp(Math.abs(angle+1.05)+Math.abs(tilt-.22)+Math.abs(scale-1),0,.085);
+  const lock=1-ramp(Math.abs(angle+1.05)+Math.abs(tilt-.22)+Math.abs(scale-1),0,site?.014:.085);
   if(clock>3.9&&clock<6.2&&!crawler.hasAttribute('src')&&!navigator.connection?.saveData){
    crawler.preload="auto";crawler.src=arrival.src.replace('arrival.','crawler.')
   }
@@ -510,6 +517,17 @@ function lab(){
   if(clock>4.8&&clock<6.2)seekCrane();
   if(!alpha)arrival.style.opacity=0;else if(arrival.readyState>=2)arrival.style.opacity=alpha;
   if(transit)syncArrival();
+  if(site&&clock>=4.115&&clock<=5.865){
+   const crane=clock>=5,video=crane?crawler:arrival;
+   canvas.dataset.site=crane?'crawler':'arrival';
+   if(lock<1||video.readyState<2||prepared!==video||Math.abs(clock-5)<.1){
+    const w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(devicePixelRatio,1.65,1650/Math.max(w,h));
+    if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d))renderer.setSize(Math.floor(w*d),Math.floor(h*d),false);
+    site(crane,crane?craneTime*24/71:desired*24/95,angle+1.05,tilt-.22,scale,video)
+    prepared=video;
+   }
+   return
+  }
   const u=phase<4?phase:phase<5?4:phase<8?phase-1:phase<11?7:phase-4;
   truck.visible=phase>3.75&&phase<5.2;
   truck.position.set(-8+15*take-55*(1-ramp(phase,3.75,3.94))+65*ramp(phase,5.01,5.2),0,13);
