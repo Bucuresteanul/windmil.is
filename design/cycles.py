@@ -125,6 +125,8 @@ def strand(points,r,m,parent=None):
  line=data.splines.new('POLY');line.points.add(len(points)-1)
  for v,pt in zip(line.points,points):v.co=(*pt,1)
  data.materials.append(m);return add('Formed wire',data,parent=parent)
+if shot in ['arrival','crawler']:
+ exec(Path(__file__).with_name('arrival.py').read_text(encoding='utf8'))
 if shot=='base':
  soil=mat('Crushed stone',(.099,.077,.055),0,.95,4)
  concrete=mat('Blinding',(.38,.34,.29),0,.85,19)
