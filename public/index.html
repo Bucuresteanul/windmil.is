@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Windmil — Wind energy, from the ground up</title>
+<meta name="robots" content="noindex,nofollow"><meta name="description" content="Explore proposed coordination of local crews and suppliers for onshore wind turbine foundations. Follow access, concrete and handover in 3D."><meta name="theme-color" content="#082b33"><title>Windmil — Wind foundations and site coordination</title>
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth;--lime:#d2fc76;--ink:#082b33}body{margin:0;color:var(--ink);background:#f6f7f1;font:17px/1.55 Arial,sans-serif}
 a,button{color:inherit;text-decoration:none;cursor:pointer}button{background:none;border:none;padding:0;font:inherit}header,nav,.flex,footer,.logo,.pill,.foot,.switch{display:flex;align-items:center;justify-content:space-between;gap:22px}
@@ -12,7 +12,7 @@ section{padding-block:clamp(74px,9vw,180px)}.grid{display:grid;grid-template-col
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .hero.alt:after{background:linear-gradient(90deg,#001f30ee,#001f3044),linear-gradient(#001e3399,transparent,#001f3077)}.hero:before{transition:background-image .7s} @media(max-width:850px){.hero.alt:after{background:linear-gradient(#001e3399,transparent 23%,#022634 68%)}} 
 
-html{scroll-padding-top:72px}
+html{scroll-padding-top:72px}#guide{align-items:start}#scope button{min-height:44px}
 header{position:fixed;inset:0 0 auto;z-index:10;color:white;padding:0 6vw;transition:background .35s,height .35s}
 header.solid,header:has(.visible){height:72px;background:#062934f7;backdrop-filter:blur(16px)}
 header:after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--lime);transform-origin:left;transform:scaleX(var(--read,0))}
@@ -125,8 +125,8 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 #lab.building .part{min-height:220px}
 #contact{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6vw}
 #draft{background:#072932ed;padding:clamp(22px,3vw,54px);border:1px solid #fff3;border-radius:22px}
-#draft textarea,#draft select{display:block;width:100%;padding:12px;background:#f7fbf5;color:var(--ink);font:inherit;border:0;border-radius:8px;margin:6px 0 15px}
-#draft textarea{resize:vertical;min-height:106px}
+#draft select{display:block;width:100%;padding:12px;background:#f7fbf5;color:var(--ink);font:inherit;border:0;border-radius:8px;margin:6px 0 15px}
+
 #draft p{font-size:14px;color:#dbe7e9}
 #draft .pill{gap:12px}
 #links a[data-mode]{color:var(--lime)}
@@ -227,7 +227,7 @@ header{height:72px}.intro{padding-top:255px}.foot{padding-top:24px}
 #lab.still #viewer{visibility:hidden}
 #lab:not(.still) #compare span+span,#lab.still #compare span:first-child{display:none}
 #draft{background:#041c25d9;backdrop-filter:blur(15px);border-radius:8px}
-#draft textarea,#draft select{border-radius:3px}
+#draft select{border-radius:3px}
 #peek{background-position:64% center}
 @media(max-width:850px){
 #about{grid-template-columns:100%;padding-block:65px}
@@ -358,6 +358,27 @@ html:not(.paused):not(:has(.expanded)) main>section:not(#story):not(.hero){anima
 #arrival,#crawler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;object-fit:cover;opacity:0;transition:opacity .22s ease-out}
 #lab.still #crawler,.flat #crawler,#lab.still #arrival,.flat #arrival{display:none}
 @media(prefers-reduced-motion:reduce){#arrival,#crawler{transition:none}}
+
+@media(max-width:1130px){.quick{display:none}}
+#scope{display:flex;gap:clamp(12px,2vw,34px);border-bottom:1px solid #082b3340;margin-top:30px}
+#scope button{padding:10px 0;border-bottom:3px solid transparent;color:#486168;font-size:clamp(14px,1.3vw,20px)}
+#scope button[aria-pressed=true]{border-color:#286150;font-weight:bold;color:var(--ink)}
+#scopeText{min-height:6.25em}
+#scopeLink{display:inline-block;font-weight:bold;border-bottom:1px solid;padding-block:6px}
+#about .photo{position:relative;background:#173943;overflow:hidden}
+#scopeImage{position:absolute;inset:0;background:center/cover}
+#scopeImage.change{animation:unveil .65s ease-out both}
+@keyframes unveil{from{opacity:.55;transform:scale(1.055)}}
+.photo small{position:absolute;bottom:15px;left:15px;background:#082b33db;color:white;padding:6px 12px}
+#draft select{cursor:pointer}
+#checklist{padding-left:22px;margin:20px 0 28px}
+#checklist li{padding:10px 0 10px 6px;border-bottom:1px solid #ffffff36}
+#checklist li::marker{color:var(--lime)}
+#contact:before{background:linear-gradient(90deg,#021f2af7,#04272b7a),var(--hero) center/cover}
+#contact h2{font-size:clamp(42px,5.3vw,96px)}
+:focus-visible{outline:3px solid #58bcd7;outline-offset:4px}
+@media(max-width:850px){#scopeText{min-height:0}#about .photo{aspect-ratio:1.35}#draft{padding:20px}#links.visible{max-height:calc(100dvh - 72px);overflow:auto}}
+@media(prefers-reduced-motion:reduce){.rise.wait{opacity:1;transform:none}}
 </style></head>
 <body><dialog id="reel" aria-label="Windmil · 00:15">
 <div class="reelBar"><small data-es="Windmil · Simulación 3D">Windmil · 3D simulation</small><button id="sound" aria-pressed="false">♫ OFF</button><span id="reelStatus"></span><button class="round" id="closeFilm" aria-label="Close / Cerrar">×</button></div>
@@ -366,8 +387,8 @@ html:not(.paused):not(:has(.expanded)) main>section:not(#story):not(.hero){anima
 <button class="pill" id="reelInspect" data-es="Explorar en 3D ↗">Explore in 3D ↗</button></div>
 </dialog>
 <header><a class="logo" href="#home"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="2.65"/><path transform="rotate(0)" d="M-1 -4L-4 -9L2 -20L4 -19L2 -5Z"/><path transform="rotate(120)" d="M-1 -4L-4 -9L2 -20L4 -19L2 -5Z"/><path transform="rotate(240)" d="M-1 -4L-4 -9L2 -20L4 -19L2 -5Z"/></svg>windmil</a>
-<div class="quick"><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a></div>
-<div class="flex"><button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span data-es="Menú">Menu</span></button><button class="lang" aria-label="English / Español">ES</button><a class="pill" href="#contact"><span data-es="Contacto">Get in touch</span><b>↗</b></a></div><nav id="links"><div><small data-es="Explorar">Explore</small><a href="#home" data-es="Inicio">Home</a><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a><a href="#about" data-es="Enfoque">Overview</a><a href="#contact" data-es="Contacto">Contact</a></div><div><small data-es="Fases de obra">Construction phases</small><a href="#stages" data-stage="0" data-es="Accesos">Site access</a><a href="#stages" data-stage="1" data-es="Cimentación">Foundations</a><a href="#stages" data-stage="2" data-es="Montaje">Turbine assembly</a><a href="#stages" data-stage="3" data-es="Vista final">Final view</a><a href="#story" data-mode="1" data-es="Animar cimentación">Foundation sequence</a><a href="#story" data-mode="2" data-es="Animar montaje">Assembly sequence</a></div><div id="peek" aria-hidden="true"></div></nav></header><main><div class="hero" id="home">
+<div class="quick"><a href="#about" data-es="Propuesta">Our approach</a><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a></div>
+<div class="flex"><button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="links"><span data-es="Menú">Menu</span></button><button class="lang" aria-label="English / Español">ES</button><a class="pill" href="#contact"><span data-es="Lista de obra">Project checklist</span><b>↗</b></a></div><nav id="links"><div><small data-es="Explorar">Explore</small><a href="#home" data-es="Inicio">Home</a><a href="#story" data-mode="0" data-es="Modelo 3D">3D model</a><a href="#stages" data-es="Fases">Construction</a><a href="#guide" data-es="Guía técnica">Field guide</a><a href="#about" data-es="Propuesta">Our approach</a><a href="#contact" data-es="Lista de obra">Project checklist</a></div><div><small data-es="Fases de obra">Construction phases</small><a href="#stages" data-stage="0" data-es="Accesos">Site access</a><a href="#stages" data-stage="1" data-es="Cimentación">Foundations</a><a href="#stages" data-stage="2" data-es="Montaje">Turbine assembly</a><a href="#stages" data-stage="3" data-es="Vista final">Final view</a><a href="#story" data-mode="1" data-es="Animar cimentación">Foundation sequence</a><a href="#story" data-mode="2" data-es="Animar montaje">Assembly sequence</a></div><div id="peek" aria-hidden="true"></div></nav></header><main><div class="hero" id="home">
 <div class="land" aria-hidden="true"><div class="world"><canvas id="mainRotor"></canvas><svg class="farm" viewBox="0 0 1672 941" aria-hidden="true">
 <defs>
 <linearGradient id="metal"><stop stop-color="#122d39"/><stop offset=".24" stop-color="#435d67"/><stop offset=".56" stop-color="#94a1a1"/><stop offset=".8" stop-color="#fff5da"/><stop offset=".95" stop-color="#ffbf6a"/><stop offset="1" stop-color="#875636"/></linearGradient>
@@ -378,9 +399,16 @@ html:not(.paused):not(:has(.expanded)) main>section:not(#story):not(.hero){anima
 <g id="fan"><use href="#blade" transform="rotate(0)"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/><circle r="19" fill="url(#cap)"/><circle cx="10" cy="-1" r="2" fill="#475356"/></g>
 </defs>
 <g transform="translate(863 637.38) scale(0.111)" opacity="0.64"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(10deg)"><g class="spin" style="animation-delay:-0s;animation-duration:10s"><use href="#fan"/></g></g></g></g><g transform="translate(926 606.12) scale(0.164)" opacity="0.73"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(47deg)"><g class="spin" style="animation-delay:-1.35s;animation-duration:10.65s"><use href="#fan"/></g></g></g></g><g transform="translate(984 576.98) scale(0.231)" opacity="0.8200000000000001"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(84deg)"><g class="spin" style="animation-delay:-2.7s;animation-duration:11.3s"><use href="#fan"/></g></g></g></g><g transform="translate(1069 551.28) scale(0.316)" opacity="0.91"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(121deg)"><g class="spin" style="animation-delay:-4.050000000000001s;animation-duration:11.95s"><use href="#fan"/></g></g></g></g><g transform="translate(1280 390) scale(1)" opacity="1"><use href="#mast"/><g transform="matrix(.92 .04 -.03 1 0 0)"><g style="transform:rotate(158deg)"><g class="spin" style="animation-delay:-5.4s;animation-duration:12.6s"><use href="#fan"/></g></g></g></g></svg></div></div>
-<div class="intro" aria-live="polite"><div class="tag" data-es="Infraestructura eólica">Wind infrastructure</div><h1></h1><p></p><div class="heroActions"><a class="pill" href="#story" data-mode="0"><span data-es="Explorar en 3D">Explore in 3D</span><b>↓</b></a><button id="watch"><span class="round">▶</span><span data-es="Ver película">Watch film</span><time>00:15</time></button></div></div>
+<div class="intro" aria-live="polite"><div class="tag" data-es="Cimentaciones eólicas">Onshore wind foundations</div><h1></h1><p></p><div class="heroActions"><a class="pill" href="#story" data-mode="0"><span data-es="Explorar en 3D">Explore in 3D</span><b>↓</b></a><button id="watch"><span class="round">▶</span><span data-es="Ver película">Watch film</span><time>00:15</time></button></div></div>
 <div class="foot"><div class="switch"><button class="round" id="prev" aria-label="Previous / Anterior">←</button><button class="round" id="next" aria-label="Next / Siguiente">→</button><button class="round" id="pause" aria-label="Pause motion / Pausar movimiento" aria-pressed="false">Ⅱ</button><div class="track"><i></i><i></i><i></i></div><small id="count"></small></div><small data-es="Vista previa · Imagen conceptual">Preview · Concept imagery</small></div></div>
-<section class="grid rise" id="about"><div><div class="tag" data-es="Enfoque">Overview</div><h2 data-es="Antes de que giren las palas">Before the blades turn</h2><p data-es="Windmil explora la obra civil que hace posible la energía eólica. Seguimos el recorrido de los componentes desde la carretera hasta su posición final en la torre.">Windmil explores the civil engineering behind wind energy. Follow the journey of turbine components from the access road to their final position on the tower.</p></div><div class="photo"></div></section>
+<section class="grid rise" id="about"><div>
+<div class="tag" data-es="Nuestra propuesta">Our approach</div>
+<h2 data-es="Antes de que giren las palas">Before the blades turn</h2>
+<p data-es="Proponemos un único punto de contacto entre el contratista de obra civil, los equipos locales y los proveedores. Cada fase requiere una decisión concreta.">Windmil would coordinate local crews and suppliers with the civil contractor. Explore a decision at each stage.</p>
+<div id="scope" role="group" aria-label="Scope / Alcance"><button data-es="Accesos">Access</button><button data-es="Hormigón">Concrete</button><button data-es="Entrega">Handover</button></div>
+<p id="scopeText" aria-live="polite"></p>
+<a id="scopeLink" href="#stages" data-es="Ver la fase ↓">View this stage ↓</a></div>
+<div class="photo" aria-hidden="true"><div id="scopeImage"></div><small data-es="Visualización conceptual">Concept illustration</small></div></section>
 <section class="dark" id="stages">
 <div id="film">
 <div id="shots" aria-hidden="true"><i style="--frame:var(--road)"></i><i style="--frame:var(--base)"></i><i style="--frame:var(--lift)"></i><i style="--frame:var(--coast)"></i></div>
@@ -416,17 +444,18 @@ html:not(.paused):not(:has(.expanded)) main>section:not(#story):not(.hero){anima
 </div></section>
 
 <section class="grid rise" id="guide"><div><div class="tag" data-es="Guía técnica">Field guide</div><h2 data-es="Decisiones sobre el terreno">Decisions on site</h2></div><div id="faq"></div></section>
-<section id="contact" class="end"><div><div class="tag" data-es="Contacto">Contact</div><h2 data-es="¿Qué te gustaría explorar?">What should we explore next?</h2></div>
-<form id="draft"><label><span data-es="Tema">Topic</span><select id="topic"><option data-es="Accesos">Site access</option><option data-es="Cimentación">Foundations</option><option data-es="Montaje">Assembly</option><option data-es="Modelo 3D">3D model</option></select></label>
-<label><span data-es="Pregunta o sugerencia">Question or suggestion</span><textarea required maxlength="600" id="message"></textarea></label>
-<p data-es="Abrirás un borrador de GitHub para revisarlo. Si lo publicas, será público. Omite datos privados.">Review your draft on GitHub before posting. Published issues are public. Leave out private information.</p>
-<button class="pill"><span data-es="Revisar en GitHub">Review on GitHub</span> ↗</button></form></section>
-</main><footer><strong>windmil</strong><span data-es="Imágenes generadas con IA. No representan obras de Windmil.">AI illustrations. No Windmil projects are depicted.</span><a href="#home" data-es="Volver arriba ↑">Back to top ↑</a></footer>
+<section id="contact" class="end"><div><div class="tag" data-es="Preparación de obra">Project checklist</div><h2 data-es="¿Quién contrata la cimentación?">Who will contract the foundation work?</h2>
+<p data-es="Elige tu función para preparar las preguntas sobre el alcance y la contratación.">Choose your role for a checklist of questions about the work and how to procure it.</p></div>
+<div id="draft"><label for="role" data-es="Tu función">Your role</label><select id="role"><option data-es="Promotor">Project owner</option><option data-es="Contratista civil">Civil contractor</option><option data-es="Proveedor local">Local supplier</option></select>
+<ol id="checklist" aria-live="polite"></ol>
+<button id="save" class="pill"><span data-es="Guardar lista (.txt)">Save checklist (.txt)</span> ↓</button>
+<p data-es="Se genera en tu dispositivo. No se envían datos.">Created on your device. No information is submitted.</p></div></section>
+</main><footer><strong>windmil</strong><span data-es="Imágenes conceptuales y simulaciones 3D. No representan obras de Windmil.">Concept imagery and 3D simulations. No Windmil projects are depicted.</span><a href="#home" data-es="Volver arriba ↑">Back to top ↑</a></footer>
 <script>
 const $=s=>document.querySelector(s), all=s=>document.querySelectorAll(s);
 let es=0,index=0,stage=0;
 const slides=[
-['Wind energy|from the|ground up.', 'Energía eólica|desde la|base.', 'Explore the roads, foundations and lifts behind a wind turbine.', 'Descubre los accesos, la cimentación y el montaje de un aerogenerador.','hero'],
+['Wind energy|from the|ground up.', 'Energía eólica|desde la|base.', 'Explore how Windmil would coordinate local crews and suppliers for wind turbine foundations.', 'Descubre cómo Windmil coordinaría equipos y proveedores locales para cimentaciones eólicas.','hero'],
 ['Below|the tower.', 'Bajo|la torre.', 'A closer look at the steel and concrete beneath the surface.', 'Un vistazo al acero y al hormigón bajo la superficie.','base'],
 ['The final|lift.', 'El último|izaje.', 'How components come together at height.', 'Cómo se ensamblan los componentes en altura.','lift']];
 const phases=[
@@ -435,6 +464,8 @@ const phases=[
 ['Turbine assembly','Montaje','The crane lifts the tower sections and nacelle into position. The rotor can arrive at height as a complete assembly or take shape one blade at a time.','La grúa eleva los tramos de torre y la góndola. El rotor puede izarse ya ensamblado o montarse pala a pala.','lift'],
 ['The finished turbine','Vista final','From the ridge, the access road traces the route taken by each tower section, blade and nacelle.','Desde la cresta se distingue el camino por el que llegaron los tramos de torre, las palas y la góndola.','coast']];
 const questions=[
+['What would Windmil coordinate?','¿Qué coordinaría Windmil?','We would map local work and deliveries to the civil contractor’s schedule, track open questions and flag missing handover records. The project team would assign technical approvals.','Coordinaríamos los trabajos y las entregas locales con el calendario del contratista civil. Daríamos seguimiento a las dudas y los documentos pendientes de entrega. El equipo del proyecto asignaría las aprobaciones técnicas.'],
+['Does the film show a Windmil project?','¿La película muestra una obra de Windmil?','The film and interactive model illustrate a possible construction sequence. The equipment and landscapes are conceptual.','La película y el modelo interactivo ilustran una posible secuencia de obra. Las máquinas y el paisaje son conceptuales.'],
 ['What shapes the access route?','¿Qué determina el trazado?','Turning space, slopes and bridge capacity all influence how long and heavy components reach the site.','Las curvas, las pendientes y la capacidad de los puentes condicionan el transporte de componentes largos y pesados.'],
 ['Why study the ground?','¿Por qué estudiar el terreno?','Rock and soft soil behave differently under load. Ground investigations help engineers compare foundation designs.','La roca y los suelos blandos responden de forma distinta a las cargas. El estudio geotécnico ayuda a comparar diseños de cimentación.'],
 ['How does wind affect assembly?','¿Cómo afecta el viento al montaje?','A suspended blade exposes a large surface to the wind. The lifting plan accounts for the component, crane configuration and forecast.','Una pala suspendida expone una gran superficie al viento. La planificación del izaje tiene en cuenta la pieza, la configuración de la grúa y la previsión meteorológica.']];
@@ -488,14 +519,41 @@ function filmFrame(){
  }
  shots.style.transform='scale('+(1.035+.042*Math.sin(t*Math.PI))+') translateY('+((t-.5)*2)+'%)'
 }
+const scopeNotes=[
+ ['We would check which access roads the contractor will release and when local suppliers can schedule their deliveries.','Comprobaríamos qué vías habilitará el contratista y cuándo podrán programar las entregas los proveedores locales.'],
+ ['Before confirming a delivery window, we would check who inspects the steelwork and who can authorise the pour.','Antes de confirmar la entrega, aclararíamos quién inspecciona la armadura y quién autoriza el hormigonado.'],
+ ['We would track survey records and concrete test reports for each foundation. The responsible engineers would decide when it is ready for installation.','Haríamos el seguimiento de la topografía y los ensayos del hormigón de cada base. Los técnicos responsables decidirían cuándo puede comenzar el montaje.']
+];
+let scopeIndex=1;
+function scopeView(n){
+ scopeIndex=n;
+ all('#scope button').forEach((el,i)=>el.setAttribute('aria-pressed',String(n===i)));
+ $('#scopeText').textContent=scopeNotes[n][es];
+ const img=$('#scopeImage'); img.style.backgroundImage='var(--'+['road','base','lift'][n]+')';animate(img);
+}
+all('#scope button').forEach((b,i)=>b.onclick=()=>scopeView(i));
+$('#scopeLink').onclick=e=>{e.preventDefault();filmJump(scopeIndex)};
+const prompts=[
+ [['Who will award the foundation package?','¿Quién adjudicará las cimentaciones?'],['Which milestones must the project reach before tender?','¿Qué hitos debe alcanzar el proyecto antes de licitar?'],['Where can specialists register and what references count?','¿Dónde se inscriben los especialistas y qué referencias se admiten?']],
+ [['Which activities can a local crew undertake?','¿Qué trabajos puede asumir un equipo local?'],['Who supplies the anchor cage and checks alignment?','¿Quién suministra y verifica la jaula de anclaje?'],['Who approves the pour and accepts the completed foundation?','¿Quién autoriza el vertido y recibe la cimentación?']],
+ [['Who orders materials and confirms quantities?','¿Quién encarga los materiales y confirma cantidades?'],['Which routes and delivery windows can trucks use?','¿Qué rutas y horarios pueden usar los camiones?'],['Who handles delays and signs the delivery record?','¿Quién gestiona retrasos y firma el albarán?']]
+];
+function checklist(){
+ $('#checklist').replaceChildren(...prompts[$('#role').selectedIndex].map(row=>{let li=document.createElement('li');li.textContent=row[es];return li}))
+}
+$('#role').onchange=checklist;
+$('#save').onclick=()=>{
+ const lines=['Windmil / '+$('#contact .tag').textContent,$('#role').value,'',...[...all('#checklist li')].map(li=>'[ ] '+li.textContent)];
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));a.download='Windmil-'+(es?'lista':'checklist')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+};
 function render(){
 document.documentElement.lang=es?'es':'en';
 $('.lang').textContent=es?'EN':'ES';
 all('[data-es]').forEach(el=>{el.dataset.en??=el.textContent;el.textContent=es?el.dataset.es:el.dataset.en});
 $('#tabs').innerHTML=phases.map((r,i)=>'<button class="tab"><small>0'+(i+1)+'</small>'+r[es]+'<b>↗</b></button>').join('');
 all('.tab').forEach((el,i)=>el.onclick=()=>filmJump(i));
-$('#faq').innerHTML=questions.map(r=>'<details><summary>'+r[es]+'</summary><p>'+r[es+2]+'</p></details>').join('');
-phase(stage);slide(index)}
+const opened=[...all('#faq details')].map(d=>d.open);$('#faq').innerHTML=questions.map(r=>'<details><summary>'+r[es]+'</summary><p>'+r[es+2]+'</p></details>').join('');
+all("#faq details").forEach((d,i)=>d.open=!!opened[i]);phase(stage);slide(index);scopeView(scopeIndex);checklist()}
 $('#prev').onclick=()=>slide(index-1);$('#next').onclick=()=>slide(index+1);
 $('.lang').onclick=()=>{es=1-es;render()};
 function menu(open){
@@ -511,7 +569,7 @@ function previewClip(i){
  const v=preview;v.onplaying=()=>v.hidden=false;$('#peek').append(v);v.play().catch(()=>{})
 }
 new MutationObserver(()=>{if($('#menu').getAttribute('aria-expanded')==='false')preview?.pause()}).observe($('#menu'),{attributes:true});
-function peek(i){previewClip(i);$('#peek').style.backgroundImage='var(--'+phases[i][4]+')'}
+function peek(i){previewClip(i||4);$('#peek').style.backgroundImage='var(--'+phases[i][4]+')'}
 $('#menu').onclick=()=>menu(!$('nav').classList.contains('visible'));
 all('[data-stage]').forEach((a,i)=>{
  a.onfocus=a.onpointerenter=()=>peek(i);
@@ -639,6 +697,8 @@ $('#reelInspect').onclick=()=>{reel.close();$('#inspect').dataset.mode=cut;$('#i
 frame();
 $('.intro').addEventListener('animationend',e=>{if(e.target===$('.intro')&&e.animationName==='titles')e.target.classList.remove('change')});
 es=Number(navigator.language.startsWith('es'));render();
+$('#pause').addEventListener('click',()=>{if(paused) preview?.pause()});
+
 
 const stills=new Map();
 function showReference(){
@@ -670,11 +730,6 @@ $('#compare').onclick=()=>{
 all('#pieces button,#modes button,a[data-mode]').forEach(a=>a.addEventListener('click',()=>{
  $('#lab').classList.remove('still');$('#compare').setAttribute('aria-pressed',false)
 }));
-$('#draft').onsubmit=e=>{
- e.preventDefault();
- const q=new URLSearchParams({title:$('#topic').value,body:$('#message').value});
- window.open('https://github.com/Bucuresteanul/windmil.is/issues/new?'+q,'_blank','noopener,noreferrer')
-};
 all('#links [data-mode]').forEach(a=>a.onfocus=a.onpointerenter=()=>{previewClip([0,4,5,3][a.dataset.mode]);$('#peek').style.backgroundImage='var(--'+['hub','base','lift','coast'][a.dataset.mode]+')'});
 </script>
 <!-- model:start -->
