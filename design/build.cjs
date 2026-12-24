@@ -11,9 +11,22 @@ const code=`<!-- model:start -->
 const bytes=Uint8Array.from(atob('${data}'),c=>c.charCodeAt(0));
 const source=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
 const url=URL.createObjectURL(new Blob([await new Response(source).arrayBuffer()],{type:'text/javascript'}));
-try{await import(url)}finally{URL.revokeObjectURL(url)}
+try{await stageStyles;await import(url)}finally{URL.revokeObjectURL(url)}
 </script>
 <!-- model:end -->`;
-const html=fs.readFileSync(target,'utf8').replace(/<!-- model:start -->[\s\S]*?<!-- model:end -->/,()=>code);
-if(!html.includes(data)||Buffer.byteLength(html)>1048576)throw Error('Check model markers and bundle size');
+// Compress secondary styles separately so they can be parsed while the 3D bundle downloads.
+const css=fs.readFileSync(path.join(__dirname,'stage.css'),'utf8');
+const compressed=zlib.gzipSync(css,{level:9}).toString('base64');
+const stage=`<!-- stage:start -->
+<script>
+const stageStyles=(async()=>{
+ const raw=Uint8Array.from(atob('${compressed}'),c=>c.charCodeAt(0));
+ const sheet=document.createElement('style');
+ sheet.textContent=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ document.head.append(sheet)
+})();
+</script>
+<!-- stage:end -->`;
+const html=fs.readFileSync(target,'utf8').replace(/<!-- stage:start -->[\s\S]*?<!-- stage:end -->/,()=>stage).replace(/<!-- model:start -->[\s\S]*?<!-- model:end -->/,()=>code);
+if(!html.includes(data)||!html.includes(compressed)||Buffer.byteLength(html)>1048576)throw Error('Check markers and bundle size: '+Buffer.byteLength(html));
 fs.writeFileSync(target,html);console.log(Buffer.byteLength(html));

@@ -28,3 +28,11 @@ The arrival run exports the evaluated meshes of both machines via export_site.py
 The renderer uses the original camera track and gate. While the camera turns, a projected video frame fades into the interactive material response. With data saving enabled or unavailable assets, the lightweight procedural model remains available.
 
 Keep the media revision and byte lengths pinned in cloudflare/worker.mjs. Only the workers.dev host may serve the preview.
+
+## Interactive operations
+
+The preview supports direct links to `/#anchors`, `/#pour` and `/#hoist`. Each operation shares its geometry with the construction timeline. The controls support manual scrubbing, playback, orbit and two camera framings. Reduced motion disables automated camera changes and scroll playback. Visitors can still explicitly play an operation.
+
+The interactive assemblies in design/operations.js are procedural WebGL models. The concrete surface follows a variable-radius fill profile with local displacement at the outlet. The hose stream and droplets are visual approximations. The slewing crane uses the hook target and a fixed boom length. All timing, rigging, terrain and dimensions are illustrative. The existing Blender shots remain available through the comparison control in the construction sequence.
+
+Edit design/stage.css for the secondary styles. Run `node design/build.cjs` after changing the viewer or these styles. It embeds both compressed payloads in public/index.html. The Worker serves the same pinned photographic environment and scanned ground maps used by the yard. With data saving enabled the viewer uses its local materials and a plain sky.

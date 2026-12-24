@@ -1,3 +1,4 @@
+import {works} from './operations.js';
 import * as T from 'three';
 import {makeSite,daylight} from './site.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -173,15 +174,20 @@ function setup(canvas,warm=false){
  }
  if(!warm&&!navigator.connection?.saveData){
   // Use the same photographed light field as the construction yard.
-  const near=new IntersectionObserver(([entry])=>{
-   if(!entry.isIntersecting)return;
-   near.disconnect();
+  let pending=false,attempts=0;
+  function illuminate(){
+   if(pending||scene.userData.day||attempts>=2)return;
+   pending=true;attempts++;
    daylight().then(hdr=>{
-    if(scene.environment)scene.environment.dispose();
+    if(scene.environment&&scene.environment!==hdr)scene.environment.dispose();
     hdr.mapping=T.EquirectangularReflectionMapping;
-    scene.environment=hdr;scene.environmentIntensity=.61;
+    scene.userData.day=scene.environment=hdr;scene.environmentIntensity=.61;
     canvas.dispatchEvent(new Event('skyready'))
-   }).catch(()=>{})
+   }).catch(()=>{pending=false})
+  }
+  scene.userData.illuminate=illuminate;
+  const near=new IntersectionObserver(([entry])=>{
+   if(entry.isIntersecting){near.disconnect();illuminate()}
   },{rootMargin:'100% 0px'});
   near.observe(canvas)
  }
@@ -279,23 +285,21 @@ function foundation(scene){
  }
  for(let i=0;i<128;i++){
   let a=i*pi/64,x=Math.cos(a),z=Math.sin(a);
-  rod(bars,steel,[x*2,-3.25,z*2],[x*12,-3.25,z*12],.067);
-  rod(bars,iron,[x*3,-1.1,z*3],[x*12,-2.6,z*12],.044);
+  rod(bars,steel,[x*3.84,-3.25,z*3.84],[x*12,-3.25,z*12],.067);
+  rod(bars,iron,[x*3.84,-1.24,z*3.84],[x*12,-2.6,z*12],.044);
   rod(bars,steel,[x*12,-2.6,z*12],[x*12,-3.25,z*12],.065);
   if(i%2)continue;
   cyl(bolts,zinc,.09,3.78,x*3.48,-1.37,z*3.48,.09,16);
   for(const y of [.05,.31]){
-   cyl(bolts,steel,.155,.132,x*3.48,y,z*3.48,.155,6);
    cyl(bolts,zinc,.164,.03,x*3.48,y-.078,z*3.48,.164,18)
   }
-  for(let j=0;j<6;j++)cyl(bolts,steel,.099,.011,x*3.48,.39+j*.022,z*3.48,.099,12)
  }
  for(let i=0;i<48;i++){
-  let r=3.1+i*.186;
+  let r=3.86+i*.172;
   const ring=mesh(bars,new T.TorusGeometry(r,.036,6,112),i%7?iron:steel,0,-1.16-(r-3)*.167,0);ring.rotation.x=pi/2
  }
  mesh(bolts,new T.TorusGeometry(3.48,.11,8,96),steel,0,-.22,0).rotation.x=pi/2;
- batch(bars);batch(bolts);batch(soil);
+ batch(bars);batch(bolts);
  cyl(pour,cement,12.5,1.18,0,.59,0);
  cyl(pour,cement,4.65,1.64,0,2,0,12.5);
  cyl(pour,cement,4.65,.71,0,3.175,0);
@@ -326,11 +330,11 @@ function foundation(scene){
    ends.forEach((plane,i)=>{plane.visible=q>0;plane.rotation.y=start+i*arc-pi/2})
   }
  }
- return {soil,bars,bolts,pour,fill,cut,core,reveal}
+ return {soil,bars,bolts,pour,fill,cut,core,reveal,ground:[grade,distance]}
 }
 function crane(scene){
- const c=group(scene);
- for(let x of [-4,4])box(c,shadow,3,3,14,x,1.5,0,.65);
+ const c=group(scene),tracks=group(c);
+ for(let x of [-4,4])box(tracks,shadow,3,3,14,x,1.5,0,.65);
  box(c,gold,9,4,11,0,5,0,.4);
  box(c,shadow,7,3,7,-4,8,0);
  box(c,gold,3,3.8,4,3.6,8.6,3,.3);
@@ -367,7 +371,7 @@ function crane(scene){
   box(sling,gold,.42,.3,.38,x*1.6,-3,z*2.15,.048)
  }
  batch(boom);batch(hook);batch(sling);batch(cable);
- return {c,lift(h,x,rig){
+ return {c,boom,hook,sling,tracks,lift(h,x,rig){
   sling.scale.y=1+rig*.78;
   const reach=32.8+x,high=6+Math.sqrt(130**2-reach**2);
   boom.rotation.z=-Math.asin(reach/130);
@@ -458,9 +462,15 @@ function transport(scene){
 }
 function lab(){
  const canvas=$('#viewer'),range=$('#amount'),lab=$('#lab'),story=$('#story');
- let scene,view,t,f,lift,truck,renderer,site,loading,prepared;
+ let scene,view,t,f,lift,truck,ops,prepare,renderer,site,loading,prepared;
  try{
   ({scene,view,renderer}=setup(canvas));t=turbine(scene);f=foundation(scene);lift=crane(scene);truck=transport(scene);
+  const init=()=>ops??=works(scene,f,lift,t.top,canvas,{group,cyl,mesh,rod,box,batch,steel,zinc,iron,gold,shadow,mat,surface,random});
+  const ahead=new IntersectionObserver(([entry])=>{
+   if(entry.isIntersecting){ahead.disconnect();init()}
+  },{rootMargin:'115% 0px'});
+  ahead.observe(canvas);
+  prepare=init;
   canvas.hidden=false
  }catch(e){lab.classList.add('flat');console.warn('Static preview',e)}
  let detail=true,angle=-1.05,tilt=.22,chosen=2,p=0,drag,scale=1,flight=0;
@@ -474,6 +484,64 @@ function lab(){
  const buttons=all('#pieces button'),modes=all('#modes button');
  let sliced=false,scrollRequested=false;
  const slice=$('#sectionMode'),picker=$('#chapters'), label=$('#lab h2');
+const jobs=[
+ ['Anchor cage','Jaula de anclajes','Lower the cage','Descenso de la jaula','Move the slider to align the bearing rings and lower the bolts into the reinforcement.','Alinea los anillos y baja los pernos entre las armaduras con el control.','Lowering','Descenso'],
+ ['Concrete pour','Vertido de hormigón','Follow the hose','Sigue la manguera','Watch the mix cover the steel. Switch to close-up to track the point of discharge.','Observa cómo la mezcla cubre el acero. Acerca la cámara para seguir la descarga.','Pour','Vertido'],
+ ['Nacelle lift','Izado de góndola','Seat the nacelle','Encaje de la góndola','Follow the hook as the crane lifts, moves over the tower and lowers the nacelle onto the flange.','Sigue el gancho durante la elevación, la aproximación y el descenso sobre la brida.','Lift','Izado']
+];
+const phases=[
+ [['Align the rings','Alineación'],['Lower the cage','Descenso'],['Release the slings','Desenganche']],
+ [['Fill the base','Losa inferior'],['Form the slope','Tramo inclinado'],['Finish the pedestal','Pedestal']],
+ [['Raise the nacelle','Elevación'],['Move over the tower','Aproximación'],['Seat the nacelle','Encaje en la brida']]
+];
+const panels=all('#operations button'),lens=$('#lensBtn'),run=$('#runOp');
+let job=-1,macroView=false,cycle=0,previous=0,zoomFlight=0,focusMix=0;
+const progress=[43,56,60];
+function freeze(){
+ if(!cycle)return;
+ cancelAnimationFrame(cycle);cycle=previous=0;
+ run.textContent='▶';run.setAttribute('aria-pressed','false')
+}
+function advance(now){
+ if(job<0||document.hidden){freeze();return}
+ const q=Math.min(100,progress[job]+Math.min(100,now-(previous||now))/[105,220,165][job]);
+ previous=now;
+ range.value=q.toFixed(1);progress[job]=q;draw();
+ if(+range.value>=100)freeze();else cycle=requestAnimationFrame(advance)
+}
+run.onclick=()=>{
+ if(cycle)return freeze();
+ if(+range.value>=100)range.value=progress[job]=0;
+ run.textContent='Ⅱ';run.setAttribute('aria-pressed','true');
+ cycle=requestAnimationFrame(advance)
+};
+lens.onclick=()=>{
+ cancelAnimationFrame(zoomFlight);
+ macroView=!macroView;
+ const start=performance.now(),from=focusMix;
+ function frame(now){
+  const u=stop()?1:ramp(now-start,0,620);
+  focusMix=mix(from,+macroView,u);draw();
+  if(u<1)zoomFlight=requestAnimationFrame(frame)
+ }
+ frame(start)
+};
+panels.forEach((b,i)=>b.onclick=()=>{
+ cancelFollow();
+ lab.classList.remove('still');$('#compare').setAttribute('aria-pressed','false');
+ mode(false,false,i);
+ p=([2,3,7][i]+progress[i]*.0093)/13;
+ const b=story.getBoundingClientRect(),h=b.height-lab.offsetHeight;
+ if(!lab.classList.contains('expanded'))
+  scrollTo({top:scrollY+b.top-72+(!stop()&&h>10?(.15+.85*p)*h:0),behavior:'instant'})
+});
+function openOperation(){
+ const i=['#anchors','#pour','#hoist'].indexOf(location.hash);
+ if(i>=0&&!lab.classList.contains('flat'))panels[i].click()
+}
+addEventListener('hashchange',openOperation);
+all('[data-op]').forEach(a=>a.addEventListener('click',()=>{if(location.hash===a.hash)openOperation()}));
+new IntersectionObserver(([entry])=>{if(!entry.isIntersecting)freeze()}).observe(canvas);
  function menuLabels(){
   picker.replaceChildren(...steps.map((s,i)=>new Option(String(i+1).padStart(2,'0')+'   '+s[lang()],i)));
   picker.lang=lang()?'es':'en'
@@ -511,20 +579,30 @@ function lab(){
  }
  arrival.onloadeddata=arrival.onseeked=syncArrival;
  function draw(){
-  const clock=sliced?3.8:p*13;
+  const active=job>=0,amount=+range.value/100;
+  const clock=active?[2+.96*amount,3+.93*amount,7+.991*amount][job]:sliced?3.8:p*13;
+  if(!detail){prepare?.();scene?.userData.illuminate?.()}
+  ops?.reset();
+  if(lab.classList.contains('working')!==active)lab.classList.toggle('working',active);
+  panels.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===job)));
+  if(active){
+   lens.textContent=(macroView?['Wide view','Plano general']:['Close-up','Primer plano'])[lang()];
+   lens.setAttribute('aria-pressed',String(macroView));
+   $('#opLabel').textContent=jobs[job][6+lang()]
+  }
   if(picker.lang!==(lang()?'es':'en')){menuLabels();scrollRequested=false}
-  const heading=sliced?['Foundation section','Corte de la base']:detail?['Inside a turbine','Anatomía de una turbina']:['Building a turbine','Montaje de la turbina'];
+  const heading=active?jobs[job]:sliced?['Foundation section','Corte de la base']:detail?['Inside a turbine','Anatomía de una turbina']:['Building a turbine','Montaje de la turbina'];
   if(label.textContent!==heading[lang()])label.textContent=heading[lang()];
   if(lab.classList.contains('sliced')!==sliced)lab.classList.toggle('sliced',sliced);
   if(f)f.core.visible=sliced;
   if(detail||clock<4.115||clock>5.865){
    canvas.removeAttribute('data-site');prepared=null
   }
-  if(!detail&&!sliced&&renderer&&!loading&&clock>1.8&&clock<6.4&&!navigator.connection?.saveData){
+  if(!active&&!detail&&!sliced&&renderer&&!loading&&clock>1.8&&clock<6.4&&!navigator.connection?.saveData){
    loading=makeSite(renderer,canvas).then(fn=>{site=fn;draw()}).catch(e=>console.warn('Using lightweight construction view',e))
   }
   if(detail||clock<4.8||clock>6.2){craneAlpha=0;crawler.style.opacity=0}
-  if(detail||sliced||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
+  if(active||detail||sliced||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
   const comparing=detail&&lab.classList.contains('still');
   if(comparing&&!comparison){
    comparison={value:range.value,angle,tilt,scale};
@@ -535,6 +613,10 @@ function lab(){
   }
   let l=lang(),k=detail?chosen:Math.min(12,Math.floor(clock)),entry=(detail?texts:steps)[k];
   if(sliced)entry=['Inside the concrete','Interior del hormigón','Move the slider to expose the steel cage and the tower anchor bolts. Drag to inspect the cut.','Abre el corte con el control para ver la armadura y los pernos de la torre. Arrastra para girar.'];
+  if(active){
+   const [first,second]=[[.24,.916],[.335,.80],[.46,.75]][job];
+   entry=[...phases[job][amount<first?0:amount<second?1:2],...jobs[job].slice(4,6)]
+  }
   picker.selectedIndex=k;
   range.setAttribute('aria-valuetext',entry[l]+' '+Math.round(range.value)+'%');
   if($('#partName').textContent!==entry[l]){
@@ -542,15 +624,16 @@ function lab(){
    caption.classList.remove('refresh');void caption.offsetWidth;caption.classList.add('refresh');
    lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k===4?'arrival':k===5?'crawler':k<12?'lift':'coast';
    $('#partName').textContent=entry[l];$('#partText').textContent=entry[l+2];
-   $('#counter').textContent=sliced?(l?'SECCIÓN 3D':'3D SECTION'):String(k+1).padStart(2,'0')+' / '+(detail?'05':'13');
+   $('#counter').textContent=active?('0'+(job+1)+' / 03'):sliced?(l?'SECCIÓN 3D':'3D SECTION'):String(k+1).padStart(2,'0')+' / '+(detail?'05':'13');
    $('#staticView').style.backgroundImage='var(--'+lab.dataset.shot+')'
   }
   lab.classList.toggle('building',!detail);
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',chosen===i));
-  modes.forEach((b,i)=>b.setAttribute('aria-pressed',i===(sliced?2:Number(!detail))));
+  modes.forEach((b,i)=>b.setAttribute('aria-pressed',!active&&i===(sliced?2:Number(!detail))));
   $('#readout').textContent=Number(range.value).toFixed(0)+'%';
   range.style.setProperty('--value',range.value+'%');
-  if(!view||!t||!f||!lift)return;
+  if(!view||!t||!f||!lift||(!detail&&!ops))return;
+  f.bolts.rotation.y=0;f.bolts.position.x=0;
   const {sections,top,hub,drive,shell,blades}=t;
   const spread=detail?+range.value/100*(1-ramp(transition,0,.51)):0;
   for(const o of [f.cut,f.soil,f.pour,f.fill,f.bars,f.bolts])o.visible=!detail;
@@ -575,9 +658,9 @@ function lab(){
    view(30*scale,0,-1.7,0,angle,tilt+.24);
    return
   }
-  const phase=clock-clamp(clock-5), transit=ramp(phase,3.69,4.03)*(1-ramp(phase,4.94,5.28));
+  const phase=clock-clamp(clock-5), transit=active?0:ramp(phase,3.95,4.03)*(1-ramp(phase,4.94,5.28));
   const take=clamp((phase-3.93)/1.1);
-  if(phase>2.7&&phase<5.31&&!arrival.hasAttribute('src')&&!navigator.connection?.saveData){
+  if(!active&&phase>2.7&&phase<5.31&&!arrival.hasAttribute('src')&&!navigator.connection?.saveData){
    arrival.preload='auto';arrival.src='film/arrival.'+(arrival.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm')+'?v=6';
   }
   desired=Math.round(95*take)/24;
@@ -585,7 +668,7 @@ function lab(){
   if(clock>3.9&&clock<6.2&&!crawler.hasAttribute('src')&&!navigator.connection?.saveData){
    crawler.preload="auto";crawler.src=arrival.src.replace('arrival.','crawler.')
   }
-  alpha=ramp(clock,3.94,4.13)*(1-ramp(clock,5.07,5.2))*lock;
+  alpha=active?0:ramp(clock,3.94,4.13)*(1-ramp(clock,5.07,5.2))*lock;
   craneTime=Math.round(71*clamp(clock-5))/24;
   craneAlpha=ramp(clock,4.93,5.07)*(1-ramp(clock,5.85,6.09))*lock;
   if(!craneAlpha)crawler.style.opacity=0;else if(crawler.readyState>=2)crawler.style.opacity=craneAlpha;
@@ -604,7 +687,7 @@ function lab(){
    return
   }
   const u=phase<4?phase:phase<5?4:phase<8?phase-1:phase<11?7:phase-4;
-  truck.visible=phase>3.75&&phase<5.2;
+  truck.visible=!active&&phase>3.94&&phase<5.2;
   truck.position.set(-8+15*take-55*(1-ramp(phase,3.75,3.94))+65*ramp(phase,5.01,5.2),0,13);
   lab.style.setProperty('--coastal',Math.max(transit,ramp(u,3.8,4.62)));
   const opacity=1-ramp(u,4.12,4.85);
@@ -612,19 +695,34 @@ function lab(){
   f.cut.position.y=-1.92-3.8*ramp(u,0,.92);
   f.cut.scale.x=f.cut.scale.z=1-.18*ramp(u,0,.92);
   f.soil.visible=opacity>0;
-  f.fill.visible=opacity>0&&u>3.8;
-  f.fill.position.y=-3.6+3.44*ramp(u,3.8,4);
+  f.fill.visible=!active&&opacity>0&&u>3.94;
+  f.fill.position.y=-3.6+3.44*ramp(u,3.94,4.1);
   f.soil.children.forEach(o=>{if(o.material.transparent)o.material.opacity=opacity});
   f.pour.visible=u<4.85;
   f.bars.visible=u>.9&&u<4.12;
   f.bolts.visible=u>1.93&&u<4.85;
   f.bars.position.y=(1-ramp(u,.9,1.9))*7;
-  f.bolts.position.y=(1-ramp(u,1.93,2.88))*9;
-  f.pour.scale.y=Math.max(.001,ramp(u,2.97,3.8));
+  let nozzle;
+  if(u<4.85)nozzle=ops.foundation(u);
+  if(job===0||job===1){
+   for(const g of [...sections,top])g.visible=false;
+   lab.style.setProperty('--coastal',0);
+   ops.sky();
+   if(job===0){
+    const y=f.bolts.position.y;
+    view(mix(17,3.55,focusMix)*scale,(-2.94+f.bolts.position.x)*focusMix,mix(y*.8-.48,y-.24,focusMix),1.84*focusMix,angle,tilt+.27-.1*focusMix)
+   }else{
+    const sweep=Math.atan2(Math.sin(nozzle.theta+1.05),Math.cos(nozzle.theta+1.05));
+    view(mix(31,4.65,focusMix)*scale,nozzle.x*focusMix,mix(-1.7,Math.max(nozzle.y+.45,-1.82),focusMix),nozzle.z*focusMix,angle+sweep*focusMix,tilt+.59-.25*focusMix)
+   }
+   return
+  }
   const away=ramp(phase,4.72,5.42),leave=ramp(u,7,7.58);
   lift.c.visible=phase>=4.8&&u<7.65;
   lift.c.position.set(-34.8-55*(1-ramp(phase,4.8,5.19))+175*leave,0,-5);
   let hook=40,reach=0;
+  lift.c.rotation.y=lift.hook.rotation.y=lift.tracks.rotation.y=0;
+  lift.tracks.position.set(0,0,0);
   sections.forEach((g,i)=>{
     const a=4+i/3, q=clamp((u-a)*3);
     g.visible=u>=a&&phase>=5;g.position.x=17*(1-ramp(q,.12,.65));
@@ -633,10 +731,10 @@ function lab(){
   });
   lift.c.position.z=0;
   top.visible=u>=5;
-  const rig=ramp(u,4.93,5.13)*(1-ramp(u,5.97,6.1));
+  const rig=ramp(u,4.94,5)*(1-ramp(u,6,6.08));
   top.position.x=20*(1-ramp(u,5.45,5.72))+.14*rig*Math.sin(10*u)*(1-ramp(u,5.72,5.96));
-  top.position.y=4+98*ramp(u,5,5.55)-4*ramp(u,5.7,5.98);
-  if(u>=5&&u<6){hook=top.position.y+6.82+rig*2.34;reach=top.position.x;lift.c.position.z=-2.44}
+  top.position.y=4+98*ramp(u,5,5.51)-4*ramp(u,5.75,5.98);
+  if(u>=5&&u<6){ops.lifting();hook=top.position.y+7.26+rig*2.34;reach=top.position.x;lift.c.position.z=-2.44}
   hub.visible=u>=6;
   hub.rotation.z=-pi/3*ramp(u,6,6.8);
   hub.position.y=-53*(1-ramp(u,6,6.65))+5*Math.sin(pi*clamp(u-6));
@@ -652,14 +750,30 @@ function lab(){
     hook=98-g.position.x+5.7+10*ramp(q,.78,.97);
     reach=24+g.position.y;lift.c.position.z=6.1+g.position.z
   });
-  const parked=ramp(phase,3.74,4)*(1-ramp(phase,5,5.24));
+  const parked=active?0:ramp(phase,3.94,4)*(1-ramp(phase,5,5.24));
   lift.c.scale.setScalar(1-.63*parked);
   if(parked){
    lift.c.visible=true;
    lift.c.position.lerp(new V(-5,0,-1),parked);
    hook=mix(hook,24,parked);reach=mix(reach,34,parked)
   }
+  if(u>=5&&u<6){
+   // A stationary crawler undercarriage with slewing upperworks. Resolve boom reach
+   // from the world-space hook target and keep the load aligned with the flange.
+   const dx=32.8+top.position.x,dz=34-2.44,yaw=Math.atan2(dz,dx);
+   lift.c.position.set(-32.8-2*Math.cos(yaw),0,-34-2*Math.sin(yaw));
+   lift.c.rotation.y=-yaw;
+   lift.hook.rotation.y=lift.tracks.rotation.y=yaw;
+   lift.tracks.position.set(2-2*Math.cos(yaw),0,2*Math.sin(yaw));
+   reach=Math.hypot(dx,dz)-32.8
+  }
   lift.lift(hook,reach,rig);
+  if(job===2){
+   const {x,y}=top.position;
+   const near=ramp(amount,.47,.86);
+   view(mix(155,26-7*near,focusMix)*scale,mix(-7,x,focusMix),mix(65,y+3-2*near,focusMix),mix(-13,-2.44,focusMix),angle+.87+.91*focusMix,tilt-.12-.145*focusMix);
+   return
+  }
   const wide=ramp(u,5.48,6.18);
   // Follow the load into the upper flange, then pull back for rotor rigging.
   const close=ramp(u,5.26,5.7)*(1-ramp(u,5.98,6.27));
@@ -678,9 +792,10 @@ function lab(){
     angle+1.05+mix(-.62+.59*p+1.28*close,Math.atan2(dx,dz),transit),
     tilt-.22+mix(.77-.61*away-.21*close-.31*macro,Math.atan2(dy,Math.hypot(dx,dz)),transit),transit)
  }
- function mode(isDetail,cut=false){
+ function mode(isDetail,cut=false,operation=-1){
+  freeze();cancelAnimationFrame(zoomFlight);focusMix=0;job=operation;macroView=false;
   sliced=cut;scrollRequested=false;
-  cancelFlight();detail=isDetail;range.value=cut?47:detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
+  cancelFlight();detail=isDetail;range.value=job>=0?progress[job]:cut?47:detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
  }
  function handoff(value){
   transition=value;
@@ -690,7 +805,7 @@ function lab(){
  $('#pause').addEventListener('click',()=>pauseTour());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseTour()});
  const play=$('#tour');
- function pauseTour(){cancelAnimationFrame(tour);tour=0;play.textContent='▶';play.setAttribute('aria-pressed','false')}
+ function pauseTour(){freeze();cancelAnimationFrame(tour);tour=0;play.textContent='▶';play.setAttribute('aria-pressed','false')}
  play.onclick=()=>{
   if(tour){pauseTour();return}
   cancelFollow();if(detail||p>=.999)p=0;mode(false);
@@ -718,7 +833,7 @@ function lab(){
   const b=story.getBoundingClientRect(),h=b.height-lab.offsetHeight;
   if(h<10||stop()||lab.classList.contains('expanded'))return;
   if(b.top>75||b.bottom<70){if(transition){cancelFollow();draw()}return}
-  if(sliced){if(!scrollRequested)return;mode(false)}
+  if(sliced||job>=0){if(!scrollRequested)return;mode(false)}
   pauseTour();
   const ratio=(72-b.top)/h;
   if(ratio<.15){
@@ -744,7 +859,7 @@ function lab(){
   fly(start)
  });
  modes.slice(0,2).forEach((b,i)=>b.onclick=()=>{cancelFollow();mode(i===0)});
- range.oninput=()=>{cancelFollow();cancelFlight();if(!detail&&!sliced)p=range.value/100;draw()};
+ range.oninput=()=>{cancelFollow();cancelFlight();if(job>=0)progress[job]=+range.value;else if(!detail&&!sliced)p=range.value/100;draw()};
  $('#reset').onclick=()=>{cancelFollow();angle=-1.05;tilt=.22;scale=1;draw()};
  function zoom(n){pauseTour();scale=Math.max(.42,Math.min(2.4,scale*n));draw()}
  $('#closer').onclick=()=>zoom(.8);$('#farther').onclick=()=>zoom(1.25);
@@ -768,12 +883,12 @@ function lab(){
  expand.onclick=()=>enlarge(!lab.classList.contains('expanded'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lab.classList.contains('expanded'))enlarge(false)});
  function resume(e){
-  if(!sliced||scrollRequested||e.ctrlKey||e.defaultPrevented)return;
+  if((!sliced&&job<0)||scrollRequested||e.ctrlKey||e.defaultPrevented)return;
   // A passive wheel event can arrive after the compositor has changed scrollY.
   if(e.type==='wheel'){
    if(!e.deltaY)return;
    scrollRequested=true;
-   requestAnimationFrame(()=>{if(sliced)scroll()});
+   requestAnimationFrame(()=>{if(sliced||job>=0)scroll()});
    return
   }
   if(e.type==='keydown'&&!['PageUp','PageDown','Space','ArrowUp','ArrowDown','Home','End'].includes(e.code))return;
@@ -785,7 +900,8 @@ function lab(){
  new MutationObserver(draw).observe(lab,{attributes:true,attributeFilter:['class']});
  canvas.addEventListener('skyready',draw);
  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['lang','class']});
- mode(true)
+ mode(true);
+ if(location.hash)requestAnimationFrame(openOperation)
 }
 try{hero()}catch(e){console.warn('Vector preview',e)}
 lab();
