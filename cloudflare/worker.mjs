@@ -23,13 +23,16 @@ async function sync(env) {
 
 // Fixed release. Reject incomplete transfers before they enter the preview cache.
 const release='46b7223fe3e70426854bb4855dfa0f21bd71fc6d';
-const sizes={'base.mp4':7219840,'lift.mp4':7144156,'rotor.mp4':3274345,'reel.mp4':15700391,
+const siteRelease='154d87fbcf10b91a34e51bef808c47db3038215b';
+const sizes={'arrival.mp4':8852562,'arrival.webm':3255858,'crawler.mp4':6927623,'crawler.webm':2723111,
+  'base.mp4':7219840,'lift.mp4':7144156,'rotor.mp4':3274345,'reel.mp4':15700391,
   'base.webm':3800307,'lift.webm':1699344,'rotor.webm':813898,'reel.webm':5650257};
 async function film(request,env,ctx,path){
-  const key=release+path;
+  const ref=/^\/film\/(arrival|crawler)\./.test(path)?siteRelease:release;
+  const key=ref+path;
   let bytes=await env.SITE.get(key,'arrayBuffer');
   if(!bytes){
-    const source=await fetch('https://raw.githubusercontent.com/Bucuresteanul/windmil.is/'+release+'/public'+path);
+    const source=await fetch('https://raw.githubusercontent.com/Bucuresteanul/windmil.is/'+ref+'/public'+path);
     if(!source.ok) return new Response(null,{status:502});
     bytes=await source.arrayBuffer();
     if(bytes.byteLength!==sizes[path.slice(6)])return new Response(null,{status:502});
@@ -58,7 +61,7 @@ export default {
       return new Response(null,{status:404});
     if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405});
     const path=new URL(request.url).pathname;
-    if(/^\/film\/(base|lift|rotor|reel)\.(mp4|webm)$/.test(path))return film(request,env,ctx,path);
+    if(/^\/film\/(base|lift|rotor|reel|arrival|crawler)\.(mp4|webm)$/.test(path))return film(request,env,ctx,path);
     if (!['/','/index.html'].includes(path))
       return new Response('Not found',{status:404});
     let live = await env.SITE.get('preview-v2','json').catch(() => null);

@@ -188,7 +188,7 @@ function setup(canvas,warm=false){
   scene.environment=skyMap;scene.environmentIntensity=warm?.78:1.48;image.dispose();
   canvas.dispatchEvent(new Event('skyready'))
  });
- function view(size,x,y,z,angle,elevation){
+ function view(size,x,y,z,angle,elevation,match=0){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   const d=Math.min(navigator.connection?.saveData||navigator.deviceMemory<4?1:1.7,devicePixelRatio,(warm?1400:1850)/Math.max(w,h));
   if(canvas.width!==Math.floor(w*d)||canvas.height!==Math.floor(h*d))r.setSize(Math.floor(w*d),Math.floor(h*d),false);
@@ -198,8 +198,15 @@ function setup(canvas,warm=false){
    cam.left=-cam.right;cam.bottom=-cam.top
   }else{
    cam.aspect=w/h;
-   const half=.272*Math.max(h/w,1);
+   const half=mix(.272*Math.max(h/w,1),.3375*Math.max(1,w/h*9/16),match);
    cam.fov=360/pi*Math.atan(half);distance=size/.544
+  }
+  if(!warm){
+   cam.clearViewOffset();
+   if(match&&w/h<16/9){
+    const full=h*16/9;
+    cam.setViewOffset(full,h,(full-w)*(.5+.22*match),0,w,h)
+   }
   }
   cam.updateProjectionMatrix();
   cam.position.set(x+distance*Math.sin(angle)*Math.cos(elevation),y+distance*Math.sin(elevation),z+distance*Math.cos(angle)*Math.cos(elevation));
@@ -375,6 +382,7 @@ const steps=[
  ['Anchor cage','Anclajes','The bolt circle marks the connection to the tower.','Los pernos definen la unión con la torre.'],
  ['Concrete','Hormigonado','Concrete encloses the cage, leaving the anchor ends exposed.','El hormigón envuelve la armadura y deja los extremos de los pernos a la vista.'],
  ['Transport','Transporte','A long trailer carries a tubular section to the lifting area.','Un remolque lleva un tramo tubular a la zona de izado.'],
+ ['Crawler crane','Grúa de orugas','The camera follows the tracks and counterweights up to the lattice boom.','La cámara recorre las orugas y los contrapesos hasta la pluma de celosía.'],
  ['Tower sections','Tramos de torre','The crane positions successive tower sections.','La grúa coloca los tramos de torre uno sobre otro.'],
  ['Nacelle lift','Izaje de góndola','The nacelle moves into position over the upper flange.','La góndola se sitúa sobre la brida superior.'],
  ['Hub lift','Montaje del buje','The hub aligns with the drive shaft.','El buje se alinea con el eje.'],
@@ -427,7 +435,26 @@ function lab(){
  };
  function cancelFlight(){cancelAnimationFrame(flight);moving=false}
  const buttons=all('#pieces button'),modes=all('#modes button');
+ // Limit decoder work to one pending seek. Keep the 3D view live under the plate.
+ const arrival=$('#arrival'),crawler=$('#crawler');
+ let craneTime=0,craneAlpha=0;
+ function seekCrane(){
+  if(!crawler.readyState||crawler.seeking)return;
+  if(Math.abs(crawler.currentTime-craneTime)>.022){crawler.currentTime=craneTime;return}
+  if(crawler.readyState>=2)crawler.style.opacity=craneAlpha
+ }
+ crawler.onloadeddata=crawler.onseeked=seekCrane;
+ let desired=0,alpha=0;
+ function syncArrival(){
+  if(!arrival.readyState||arrival.seeking)return;
+  if(Math.abs(arrival.currentTime-desired)>.022){arrival.currentTime=desired;return}
+  if(arrival.readyState>=2)arrival.style.opacity=alpha
+ }
+ arrival.onloadeddata=arrival.onseeked=syncArrival;
  function draw(){
+  const clock=p*13;
+  if(detail||clock<4.8||clock>6.2){craneAlpha=0;crawler.style.opacity=0}
+  if(detail||clock<3.65||clock>5.33){alpha=0;arrival.style.opacity=0}
   const comparing=detail&&lab.classList.contains('still');
   if(comparing&&!comparison){
    comparison={value:range.value,angle,tilt,scale};
@@ -436,13 +463,13 @@ function lab(){
    if(detail){range.value=comparison.value;angle=comparison.angle;tilt=comparison.tilt;scale=comparison.scale}
    comparison=null
   }
-  let l=lang(),k=detail?chosen:Math.min(11,Math.floor(p*12)),entry=(detail?texts:steps)[k];
+  let l=lang(),k=detail?chosen:Math.min(12,Math.floor(clock)),entry=(detail?texts:steps)[k];
   if($('#partName').textContent!==entry[l]){
    const caption=$('#lab .part');
    caption.classList.remove('refresh');void caption.offsetWidth;caption.classList.add('refresh');
-   lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k===4?'road':k<11?'lift':'coast';
+   lab.dataset.shot=detail?'hub':k===0?'road':k<4?'base':k===4?'arrival':k===5?'crawler':k<12?'lift':'coast';
    $('#partName').textContent=entry[l];$('#partText').textContent=entry[l+2];
-   $('#counter').textContent=String(k+1).padStart(2,'0')+' / '+(detail?'05':'12');
+   $('#counter').textContent=String(k+1).padStart(2,'0')+' / '+(detail?'05':'13');
    $('#staticView').style.backgroundImage='var(--'+lab.dataset.shot+')'
   }
   lab.classList.toggle('building',!detail);
@@ -466,10 +493,26 @@ function lab(){
    view(mix(span*scale,172,away),0,mix(height,10,down),
      depth*(1-away),angle+.47*away,tilt+.34*down);return
   }
-  const phase=p*12, transit=ramp(phase,3.65,4.22)*(1-ramp(phase,4.7,5.31));
+  const phase=clock-clamp(clock-5), transit=ramp(phase,3.69,4.03)*(1-ramp(phase,4.94,5.28));
+  const take=clamp((phase-3.93)/1.1);
+  if(phase>2.7&&phase<5.31&&!arrival.hasAttribute('src')&&!navigator.connection?.saveData){
+   arrival.preload='auto';arrival.src='film/arrival.'+(arrival.canPlayType('video/mp4; codecs="avc1.42E01E"')?'mp4':'webm');
+  }
+  desired=Math.round(95*take)/24;
+  const lock=1-ramp(Math.abs(angle+1.05)+Math.abs(tilt-.22)+Math.abs(scale-1),0,.085);
+  if(clock>3.9&&clock<6.2&&!crawler.hasAttribute('src')&&!navigator.connection?.saveData){
+   crawler.preload="auto";crawler.src=arrival.src.replace('arrival.','crawler.')
+  }
+  alpha=ramp(clock,3.94,4.13)*(1-ramp(clock,5.07,5.2))*lock;
+  craneTime=Math.round(71*clamp(clock-5))/24;
+  craneAlpha=ramp(clock,4.93,5.07)*(1-ramp(clock,5.85,6.09))*lock;
+  if(!craneAlpha)crawler.style.opacity=0;else if(crawler.readyState>=2)crawler.style.opacity=craneAlpha;
+  if(clock>4.8&&clock<6.2)seekCrane();
+  if(!alpha)arrival.style.opacity=0;else if(arrival.readyState>=2)arrival.style.opacity=alpha;
+  if(transit)syncArrival();
   const u=phase<4?phase:phase<5?4:phase<8?phase-1:phase<11?7:phase-4;
   truck.visible=phase>3.75&&phase<5.2;
-  truck.position.set(-65+130*ramp(phase,3.75,5.2),0,13);
+  truck.position.set(-8+15*take-55*(1-ramp(phase,3.75,3.94))+65*ramp(phase,5.01,5.2),0,13);
   lab.style.setProperty('--coastal',Math.max(transit,ramp(u,3.8,4.62)));
   const opacity=1-ramp(u,4.12,4.85);
   f.cut.visible=u<.92;
@@ -516,6 +559,13 @@ function lab(){
     hook=98-g.position.x+5.7+10*ramp(q,.78,.97);
     reach=24+g.position.y;lift.c.position.z=6.1+g.position.z
   });
+  const parked=ramp(phase,3.74,4)*(1-ramp(phase,5,5.24));
+  lift.c.scale.setScalar(1-.63*parked);
+  if(parked){
+   lift.c.visible=true;
+   lift.c.position.lerp(new V(-5,0,-1),parked);
+   hook=mix(hook,24,parked);reach=mix(reach,34,parked)
+  }
   lift.lift(hook,reach,rig);
   const wide=ramp(u,5.48,6.18);
   // Follow the load into the upper flange, then pull back for rotor rigging.
@@ -524,8 +574,16 @@ function lab(){
   const size=mix(39+119*away+54*wide,29,close)-21*macro;
   const centerY=mix(-2+71*away+23*wide-6*ramp(u,6.9,7.85),top.position.y-3,close);
   const alignment=ramp(phase,7.65,8.35)*(1-ramp(phase,10.8,11.6));
-  view(mix(size+18*transition-35*alignment,54,transit)*scale,mix(mix(-9*away*(1-leave),top.position.x-4,close)+23*alignment,truck.position.x*.64,transit),mix(centerY,4,transit),13*transit,
-    angle+1.05-.62+.59*p+1.28*close,tilt+.55-.61*away-.21*close-.31*macro-.63*transit)
+  // Match Blender's 30 mm lens, 36 mm gate and animated tracking target.
+  const craneMix=ramp(clock,5.05,5.48)*(1-ramp(clock,5.64,6.22));
+  if(craneMix){
+   truck.visible=clock<5.24;
+   lift.c.visible=true;
+  }
+  const dx=34-19*take,dz=37+9*take,dy=-1.5+6.4*take;
+  view(mix(mix(size+18*transition-35*alignment,.544*Math.hypot(dx,dy,dz),transit),13,craneMix)*scale,mix(mix(mix(-9*away*(1-leave),top.position.x-4,close)+23*alignment,-2+8*take,transit),-3,craneMix),mix(mix(centerY,5.7,transit),7,craneMix),13*transit-14*craneMix,
+    angle+1.05+mix(-.62+.59*p+1.28*close,Math.atan2(dx,dz),transit),
+    tilt-.22+mix(.77-.61*away-.21*close-.31*macro,Math.atan2(dy,Math.hypot(dx,dz)),transit),transit)
  }
  function mode(isDetail){
   cancelFlight();detail=isDetail;range.value=detail?76:Math.round(p*100);angle=-1.05;tilt=.22;scale=1;draw()
@@ -544,7 +602,7 @@ function lab(){
   cancelFollow();if(detail||p>=.999)p=0;mode(false);
   let prev=performance.now();
   function frame(now){
-   p=Math.min(1,p+Math.min(90,now-prev)/42000);prev=now;range.value=Math.round(p*100);draw();
+   p=Math.min(1,p+Math.min(90,now-prev)/45500);prev=now;range.value=Math.round(p*100);draw();
    if(p===1)pauseTour();else tour=requestAnimationFrame(frame)
   }
   play.textContent='Ⅱ';play.setAttribute('aria-pressed','true');tour=requestAnimationFrame(frame)
@@ -592,14 +650,14 @@ function lab(){
  modes.forEach((b,i)=>b.onclick=()=>{cancelFollow();mode(i===0)});
  range.oninput=()=>{cancelFollow();cancelFlight();if(!detail)p=range.value/100;draw()};
  $('#reset').onclick=()=>{cancelFollow();angle=-1.05;tilt=.22;scale=1;draw()};
- function zoom(n){scale=Math.max(.42,Math.min(2.4,scale*n));draw()}
+ function zoom(n){pauseTour();scale=Math.max(.42,Math.min(2.4,scale*n));draw()}
  $('#closer').onclick=()=>zoom(.8);$('#farther').onclick=()=>zoom(1.25);
- canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,angle,tilt];canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointerdown=e=>{pauseTour();drag=[e.clientX,e.clientY,angle,tilt];canvas.setPointerCapture(e.pointerId)};
  canvas.onlostpointercapture=()=>drag=null;
  canvas.onpointermove=e=>{if(!drag)return;angle=drag[2]+(drag[0]-e.clientX)*.009;tilt=Math.min(.91,Math.max(-.46,drag[3]+(e.clientY-drag[1])*.006));draw()};
  canvas.onkeydown=e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();angle+=(e.key==='ArrowRight')*.15-(e.key==='ArrowLeft')*.15;tilt=Math.max(-.46,Math.min(.91,tilt+(e.key==='ArrowUp')*.1-(e.key==='ArrowDown')*.1));draw()};
  all('[data-mode]').forEach(a=>a.onclick=e=>{
-  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.25,.56,.99][n]||0;mode(n===0);
+  e.preventDefault();cancelFollow();const n=Number(a.dataset.mode);p=[0,.25,.58,.99][n]||0;mode(n===0);
   const b=story.getBoundingClientRect();scrollTo({top:scrollY+b.top-72+(n&&!stop()?.15+.85*p:0)*Math.max(0,b.height-lab.offsetHeight),behavior:'instant'})
  });
  const expand=$('#expand');
