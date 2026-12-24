@@ -204,8 +204,8 @@ function setup(canvas,warm=false){
   if(!warm){
    cam.clearViewOffset();
    if(match&&w/h<16/9){
-    const full=h*16/9;
-    cam.setViewOffset(full,h,(full-w)*(.5+.22*match),0,w,h)
+    const shift=(h*16/9-w)*.22*match;
+    cam.setViewOffset(w,h,shift,0,w,h)
    }
   }
   cam.updateProjectionMatrix();
